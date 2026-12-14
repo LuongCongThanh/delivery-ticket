@@ -5,6 +5,7 @@
 //   node <skill>/scripts/install.mjs                  # plan: what it would create and run
 //   node <skill>/scripts/install.mjs --apply          # do it (after the user approved the plan)
 //   node <skill>/scripts/install.mjs --companions [--apply]   # companions only, then list new skills in the collection
+//   node <skill>/scripts/install.mjs --project [--dir <root>] [--apply]   # one project only (default root: cwd)
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
@@ -76,6 +77,15 @@ export function collectionInstalls(home) {
   return { npx, plugins };
 }
 
+// Project scope: companions already found at user or project level are enough; the rest go into the project.
+export function projectCompanionPlan({ agents, home, cwd, skillRoot = SKILL_ROOT }) {
+  const lacking = agents.filter(agent =>
+    checkCompanions({ agent, skillRoot, home, cwd }).lines.some(line => /^COMPANION (MISSING|UNVERIFIED)/.test(line)),
+  );
+  const flags = lacking.map(agent => `-a ${NPX_AGENT_IDS[agent]}`).join(' ');
+  return { commands: lacking.length ? [`npx -y skills add ${COLLECTION} ${flags} -y`] : [], lines: [] };
+}
+
 export function companionPlan({ agents, home }) {
   const { npx, plugins } = collectionInstalls(home);
   const visible = agent => npx.some(name => existsSync(path.join(home, NPX_SKILL_DIR[agent], name)));
@@ -100,12 +110,14 @@ export function newCollectionSkills({ installed, skillRoot = SKILL_ROOT }) {
   return installed.filter(name => !known.has(name)).sort();
 }
 
-export function installPlan({ home, agents, skillRoot = SKILL_ROOT, companionsOnly = false }) {
+// project: the project root when the skill is installed for one project only; links then go under it.
+export function installPlan({ home, agents, skillRoot = SKILL_ROOT, companionsOnly = false, project = null }) {
   const lines = [];
   const links = [];
+  const base = project ?? home;
   if (!companionsOnly) {
     const seen = new Set();
-    for (const item of skillVisibility({ home, skillRoot }).filter(entry => agents.includes(entry.agent))) {
+    for (const item of skillVisibility({ home: base, skillRoot }).filter(entry => agents.includes(entry.agent))) {
       if (item.status === 'ok') lines.push(`SKILL OK ${item.agent}`);
       else if (item.status === 'conflict') lines.push(`SKILL CONFLICT ${item.agent}: ${item.link} exists and is not this skill; move it aside first`);
       else {
@@ -115,9 +127,9 @@ export function installPlan({ home, agents, skillRoot = SKILL_ROOT, companionsOn
       }
     }
   }
-  const companions = companionPlan({ agents, home });
+  const companions = project ? projectCompanionPlan({ agents, home, cwd: project, skillRoot }) : companionPlan({ agents, home });
   lines.push(...companions.lines);
-  for (const agent of agents) lines.push(...checkCompanions({ agent, skillRoot, home, cwd: home }).lines.map(line => `${line} (${agent})`));
+  for (const agent of agents) lines.push(...checkCompanions({ agent, skillRoot, home, cwd: base }).lines.map(line => `${line} (${agent})`));
   return { lines, links, commands: companions.commands };
 }
 
@@ -127,11 +139,13 @@ export function makeLink({ link, target }) {
 }
 
 if (isMain(import.meta.url)) {
-  const args = parseArgs(process.argv.slice(2), { booleans: ['check', 'apply', 'companions'] });
+  const args = parseArgs(process.argv.slice(2), { booleans: ['check', 'apply', 'companions', 'project'] });
   const home = process.env.DT_HOME || os.homedir();
+  const project = args.project ? path.resolve(args.dir ?? process.cwd()) : null;
   const agents = AGENTS.filter(onPath);
   console.log(`AGENTS on this machine: ${agents.length ? agents.join(', ') : 'none found on PATH'}`);
-  const plan = installPlan({ home, agents, companionsOnly: args.companions });
+  console.log(project ? `SCOPE project ${project}` : 'SCOPE global');
+  const plan = installPlan({ home, agents, companionsOnly: args.companions, project });
   for (const line of plan.lines) console.log(line);
   const missing = plan.lines.some(line => /^(SKILL (MISSING|CONFLICT)|COMPANION MISSING)/.test(line));
   if (args.check) process.exit(missing ? 1 : 0);
@@ -150,6 +164,13 @@ if (isMain(import.meta.url)) {
   if (args.companions) {
     const fresh = newCollectionSkills({ installed: collectionInstalls(home).npx });
     console.log(fresh.length ? `NEW IN COLLECTION ${fresh.join(', ')}: propose a phase for each, add only after the user approves` : 'NEW IN COLLECTION none');
+  }
+  if (project) {
+    for (const dir of ['.agents/skills/delivering-tickets', '.claude/skills/delivering-tickets']) {
+      if (existsSync(path.join(project, dir)) && spawnSync('git', ['check-ignore', '-q', dir], { cwd: project }).status === 1) {
+        console.log(`NOTE ${dir} is not git-ignored: add it to .gitignore, or commit it on purpose`);
+      }
+    }
   }
   if (!args.apply && (plan.links.length || plan.commands.length)) console.log('PLAN only: rerun with --apply after the user approves. Restart the agent session afterwards if it loads skills at start.');
 }

@@ -78,6 +78,26 @@ test('newCollectionSkills lists only skills neither mapped nor reviewed', () => 
   assert.ok(companionNames(SKILL_ROOT).includes('retro'));
 });
 
+test('project scope links under the project and installs companions there only when none are found', () => {
+  const { home, cleanup } = fakeHome();
+  const project = mkdtempSync(path.join(os.tmpdir(), 'dt-project-'));
+  const skillRoot = path.join(project, '.agents/skills/delivering-tickets');
+  mkdirSync(path.join(skillRoot, 'reference'), { recursive: true });
+  writeFileSync(path.join(skillRoot, 'reference/companion-skills.md'), '| Skill | Phase |\n| --- | --- |\n| `grilling` | 1 |\n');
+
+  const plan = installPlan({ home, agents: ['claude', 'codex'], skillRoot, project });
+  assert.ok(plan.lines.includes('SKILL OK codex'));
+  assert.deepEqual(plan.links.map(link => link.link), [path.join(project, '.claude/skills/delivering-tickets')]);
+  assert.deepEqual(plan.commands, ['npx -y skills add mattpocock/skills -a claude-code -a codex -y']);
+
+  // a user-level copy of the companions is enough for that agent
+  mkdirSync(path.join(home, '.agents/skills/grilling'), { recursive: true });
+  writeFileSync(path.join(home, '.agents/skills/grilling/SKILL.md'), '---\nname: grilling\n---\n');
+  assert.deepEqual(installPlan({ home, agents: ['claude', 'codex'], skillRoot, project }).commands, ['npx -y skills add mattpocock/skills -a claude-code -y']);
+  cleanup();
+  rmSync(project, { recursive: true, force: true });
+});
+
 test('installPlan reports missing links and companions per agent', () => {
   const { home, cleanup } = fakeHome({ npx: companionNames(SKILL_ROOT), npxDirs: ['.agents/skills'] });
   const skillRoot = path.join(home, '.agents/skills/delivering-tickets');

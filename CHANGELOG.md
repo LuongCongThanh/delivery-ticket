@@ -7,6 +7,8 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 ### Added
 
 - `README.md`: global install, update and uninstall for Claude Code, Codex and Copilot.
+- `install.sh` (macOS, Linux, Git Bash) and `install.ps1` (Windows): one-command install, global or `--project` / `-Project`; rerunning updates the clone.
+- `scripts/install.mjs --project [--dir <root>]`: links under the project and installs missing companions there (no `-g`); notes skill folders that are not git-ignored.
 - `GLOSSARY.md`: the flow's fixed terms.
 - ADRs 0001–0006: core flow plus capabilities, one source folder for three agents, guards as git hooks, agent-neutral text with adapters, committed ticket state, lessons split between project and skill.
 - `docs/DESIGN.md`: the agreed design and build order.

@@ -9,9 +9,68 @@ Skill đưa một ticket (Jira, GitHub issue hoặc file markdown) đi hết vò
 - Ít nhất một agent có trên `PATH`: `claude`, `codex` hoặc `copilot`.
 - `npx` (đi kèm Node) để cài bộ companion skill `mattpocock/skills`.
 
-## Cài global (một lần cho mỗi máy)
+## Cài nhanh bằng một lệnh
 
-Cài global nghĩa là mọi agent trên máy đều thấy skill, ở mọi project.
+Lệnh này clone skill (lần sau chạy lại thì nó cập nhật), tạo link cho Claude Code và cài companion skill. Chạy xong, khởi động lại phiên agent.
+
+| Phạm vi | Global (mọi project trên máy) | Chỉ project hiện tại (chạy ở thư mục gốc project) |
+| --- | --- | --- |
+| Skill nằm ở | `~/.agents/skills/delivering-tickets` | `<project>/.agents/skills/delivering-tickets` |
+| Link cho Claude Code | `~/.claude/skills/delivering-tickets` | `<project>/.claude/skills/delivering-tickets` |
+| Companion skill | cài global (`npx skills add … -g`) | dùng bản global nếu đã có, nếu chưa thì cài vào project |
+
+### macOS / Linux (hoặc Git Bash trên Windows)
+
+```bash
+# Global
+curl -fsSL https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.sh | bash
+
+# Chỉ project hiện tại
+curl -fsSL https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.sh | bash -s -- --project
+```
+
+### Windows (PowerShell)
+
+```powershell
+# Global
+irm https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.ps1 | iex
+
+# Chỉ project hiện tại
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.ps1))) -Project
+```
+
+### Khi repo còn private
+
+`raw.githubusercontent.com` chỉ hoạt động với repo public. Với repo private, tải script qua [GitHub CLI](https://cli.github.com/) đã đăng nhập (`gh auth login`, rồi `gh auth setup-git` để `git clone` dùng cùng tài khoản):
+
+```bash
+# macOS / Linux: global, thêm "-s -- --project" sau bash để cài cho project
+gh api repos/LuongCongThanh/delivery-ticket/contents/install.sh -H "Accept: application/vnd.github.raw" | bash
+```
+
+```powershell
+# Windows: global
+gh api repos/LuongCongThanh/delivery-ticket/contents/install.ps1 -H "Accept: application/vnd.github.raw" | Out-String | iex
+
+# Windows: chỉ project hiện tại
+& ([scriptblock]::Create((gh api repos/LuongCongThanh/delivery-ticket/contents/install.ps1 -H "Accept: application/vnd.github.raw" | Out-String))) -Project
+```
+
+### Tuỳ chọn
+
+| bash | PowerShell | Tác dụng |
+| --- | --- | --- |
+| `--project` | `-Project` (hoặc `$env:DT_SCOPE='project'` khi dùng `\| iex`) | chỉ cài cho project |
+| `--dir <path>` | `-Dir <path>` | project ở thư mục khác thư mục hiện tại |
+| `--dry-run` | `-DryRun` | chỉ clone/cập nhật và in kế hoạch, chưa link, chưa cài |
+| `DT_REF=<branch>` | `$env:DT_REF='<branch>'` | cài từ branch hoặc tag khác `main` |
+| `DT_REPO=<url>` | `$env:DT_REPO='<url>'` | cài từ fork hoặc mirror |
+
+Khi cài cho project, `.agents/skills/delivering-tickets` là một bản git clone riêng, và `.claude/skills/delivering-tickets` là link. Nếu chưa có trong `.gitignore`, installer sẽ in dòng `NOTE`. Thường nên ignore cả hai đường dẫn này. Chỉ commit chúng khi bạn chủ động muốn vendor skill vào repo.
+
+## Cài global thủ công (từng bước)
+
+Làm theo các bước dưới nếu bạn muốn xem kế hoạch trước khi cho script thay đổi máy.
 
 ### 1. Clone vào thư mục skill dùng chung
 
@@ -99,6 +158,8 @@ Git hook được copy vào project (mặc định `.delivery/hooks/`) và từ 
 
 ## Cập nhật
 
+Cách nhanh nhất là chạy lại đúng lệnh cài một dòng. Hoặc làm tay:
+
 ```bash
 cd ~/.agents/skills/delivering-tickets
 git pull
@@ -123,6 +184,8 @@ PowerShell:
 (Get-Item "$HOME\.claude\skills\delivering-tickets").Delete()   # chỉ xoá junction, không đụng nội dung
 Remove-Item -Recurse -Force "$HOME\.agents\skills\delivering-tickets"
 ```
+
+Nếu đã cài cho một project, xoá `<project>/.claude/skills/delivering-tickets` (link) và `<project>/.agents/skills/delivering-tickets` theo cách tương tự.
 
 Companion skill cài bằng `npx skills` thì gỡ bằng `npx skills remove`. File trong project (`delivery.config.json`, `.delivery/`, hook đã copy) giữ nguyên; xoá tay nếu không dùng nữa.
 

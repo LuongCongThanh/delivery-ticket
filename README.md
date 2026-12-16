@@ -11,7 +11,7 @@ Không cần Node.js. Mọi lệnh của skill nằm trong một file thực thi
 
 ## Cài nhanh bằng một lệnh
 
-Lệnh này clone skill (lần sau chạy lại thì nó cập nhật), tải `dt`, tạo link cho Claude Code và cài companion skill. Chạy xong, khởi động lại phiên agent.
+Lệnh này clone [bản phát hành](https://github.com/LuongCongThanh/delivery-ticket/releases) mới nhất của skill (lần sau chạy lại thì nó cập nhật), tải `dt`, tạo link cho Claude Code và cài companion skill. Chạy xong, khởi động lại phiên agent.
 
 | Phạm vi | Global (mọi project trên máy) | Chỉ project hiện tại (chạy ở thư mục gốc project) |
 | --- | --- | --- |
@@ -63,9 +63,9 @@ gh api repos/LuongCongThanh/delivery-ticket/contents/install.ps1 -H "Accept: app
 | `--project` | `-Project` (hoặc `$env:DT_SCOPE='project'` khi dùng `\| iex`) | chỉ cài cho project |
 | `--dir <path>` | `-Dir <path>` | project ở thư mục khác thư mục hiện tại |
 | `--dry-run` | `-DryRun` | chỉ clone/cập nhật skill, lấy `dt` và in kế hoạch, chưa link, chưa cài |
-| `DT_REF=<branch>` | `$env:DT_REF='<branch>'` | cài từ branch hoặc tag khác `main` |
+| `DT_REF=<branch>` | `$env:DT_REF='<branch>'` | cài từ một branch hoặc tag; mặc định là bản phát hành mới nhất |
 | `DT_REPO=<url>` | `$env:DT_REPO='<url>'` | cài từ fork hoặc mirror |
-| `DT_RELEASE_BASE=<url>` | `$env:DT_RELEASE_BASE='<url>'` | tải `dt` từ mirror (`<url>/v<version>/<file>`) |
+| `DT_RELEASE_BASE=<url>` | `$env:DT_RELEASE_BASE='<url>'` | tải `dt` từ mirror: `<url>/v<version>/<file>`, và `<url>/latest` chứa tag mới nhất |
 
 Khi cài cho project, `.agents/skills/delivering-tickets` là một bản git clone riêng, và `.claude/skills/delivering-tickets` là link. Nếu chưa có trong `.gitignore`, installer sẽ in dòng `NOTE`. Thường nên ignore cả hai đường dẫn này. Chỉ commit chúng khi bạn chủ động muốn vendor skill vào repo.
 
@@ -75,19 +75,19 @@ Làm theo các bước dưới nếu bạn muốn xem kế hoạch trước khi 
 
 ### 1. Clone vào thư mục skill dùng chung
 
-Codex và Copilot đọc skill ở `~/.agents/skills/`, nên clone thẳng vào đó.
+Codex và Copilot đọc skill ở `~/.agents/skills/`, nên clone thẳng vào đó. Thay `<tag>` bằng tag mới nhất ở trang [Releases](https://github.com/LuongCongThanh/delivery-ticket/releases).
 
 macOS / Linux / Git Bash:
 
 ```bash
-git clone https://github.com/LuongCongThanh/delivery-ticket.git ~/.agents/skills/delivering-tickets
+git clone --branch <tag> https://github.com/LuongCongThanh/delivery-ticket.git ~/.agents/skills/delivering-tickets
 cd ~/.agents/skills/delivering-tickets
 ```
 
 PowerShell:
 
 ```powershell
-git clone https://github.com/LuongCongThanh/delivery-ticket.git "$HOME\.agents\skills\delivering-tickets"
+git clone --branch '<tag>' https://github.com/LuongCongThanh/delivery-ticket.git "$HOME\.agents\skills\delivering-tickets"
 cd "$HOME\.agents\skills\delivering-tickets"
 ```
 
@@ -176,16 +176,35 @@ Ticket đang làm dở, `state.json` và `delivery.config.json` dùng tiếp đ�
 
 ## Cập nhật
 
-Cách nhanh nhất là chạy lại đúng lệnh cài một dòng. Hoặc làm tay:
+Trong agent, gọi `/delivering-tickets --update`. Hoặc chạy trong terminal:
 
 ```bash
-cd ~/.agents/skills/delivering-tickets
-git pull                                 # rồi lấy dt của phiên bản mới như bước 2 ở trên
-bin/dt install --companions              # xem companion có gì mới
-bin/dt install --companions --apply      # cập nhật companion
+~/.agents/skills/delivering-tickets/bin/dt update --check   # chỉ xem có bản mới không (exit code 1 khi có)
+~/.agents/skills/delivering-tickets/bin/dt update           # cập nhật
 ```
 
-Link của Claude Code trỏ vào thư mục clone nên không cần link lại. Nếu `dt` cũ hơn skill, `start-run` dừng và nhắc cài lại. Hook của từng project giữ phiên bản đã ghi cho tới khi bạn chạy `install-hooks --upgrade --write` trong project đó.
+```powershell
+& "$HOME\.agents\skills\delivering-tickets\bin\dt.exe" update
+```
+
+Lệnh này đưa skill, `dt` và companion skill lên bản phát hành mới nhất, rồi in những thay đổi kể từ bản đang dùng. Chạy xong, khởi động lại phiên agent.
+
+- **Nhiều repo, nhiều máy**: bản global dùng chung cho mọi project, nên mỗi máy chỉ cần chạy một lần. Project nào cài skill riêng thì chạy thêm ở thư mục gốc project: `.agents/skills/delivering-tickets/bin/dt update --project`.
+- **Bản cài cũ chưa có lệnh `update`**: chạy lại lệnh cài một dòng ở trên, một lần.
+- **Thư mục skill có thay đổi chưa commit, commit chưa push, hoặc đang ở branch phát triển**: lệnh dừng và không đổi gì. Nếu không tải được hoặc sai checksum, bản cũ cũng giữ nguyên.
+- **Hook của từng project** giữ phiên bản đã ghi. Khi project đó dùng bản cũ hơn, lệnh in sẵn câu lệnh nâng cấp (`install-hooks --upgrade --write`) để bạn tự chạy.
+
+### Quay về bản cũ
+
+Chạy lệnh cài một dòng với `DT_REF` là tag cần dùng:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.sh | DT_REF=<tag> bash
+```
+
+```powershell
+$env:DT_REF = '<tag>'; irm https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/install.ps1 | iex; $env:DT_REF = ''
+```
 
 ## Gỡ cài đặt
 
@@ -213,5 +232,6 @@ Companion skill cài bằng Git: xoá các link trỏ vào `~/.agents/companions
 - **Agent không thấy skill**: chạy `--check`; nếu đã `OK` thì khởi động lại phiên agent.
 - **`SKILL CONFLICT`**: `~/.claude/skills/delivering-tickets` hoặc `~/.agents/skills/delivering-tickets` đã có thứ khác. Đổi tên nó rồi chạy lại `--apply`.
 - **Thử cài vào một home khác** (không đụng máy thật): đặt biến môi trường `DT_HOME=<thư mục>` trước khi chạy installer hoặc `dt install`.
+- **`cannot find the latest release …`**: mất mạng, hoặc repo private mà `gh` chưa đăng nhập.
 - **`cannot download release …`**: chưa có bản phát hành cho phiên bản này, mất mạng, hoặc repo private mà `gh` chưa đăng nhập. Cài [Rust](https://rustup.rs) để installer tự build.
 - **`dt … is not set up on this machine`** khi commit: chạy `sh .delivery/hooks/dt.sh setup`.

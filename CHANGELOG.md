@@ -2,6 +2,15 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## Unreleased
+
+### Added: `dt update`
+
+- `dt update` moves the installed skill, `dt` and the companions to the latest release, and prints the changelog in between. `--check` only reports (exit 1 when there is a new version), `--project [--dir <root>]` updates the copy of one project, and `/delivering-tickets --update` lets the agent run it.
+- The install scripts take the latest release instead of `main` (ADR 0010); `DT_REF` still names a branch or tag, also to go back to an older version. Copies cloned from `main` move to the release when you rerun the install command.
+- An update stops with nothing changed when the skill folder has uncommitted changes, unpushed commits or a development branch, or when the new `dt` cannot be downloaded and verified.
+- Project hooks keep their pinned version; the update prints the upgrade command when it is older.
+
 ## 0.1.1 (2026-12-16)
 
 ### Changed: Rust only, no Node.js

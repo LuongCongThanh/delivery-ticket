@@ -1,7 +1,7 @@
 ---
 name: delivering-tickets
 description: Deliver or resume one ticket end to end, spec through push, in any project (Jira, GitHub issue, or a markdown ticket). Use when the user names a ticket key, URL or file to work on ("làm ticket PROJ-260", "làm tiếp #45", "deliver docs/tickets/login.md"). A code review with no ticket to deliver is out of scope.
-argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard]
+argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard] | --update
 version: 0.1.1
 ---
 
@@ -12,6 +12,10 @@ One command drives a ticket through a closed loop. Each run reads the state, exe
 `<skill>` is this directory. `<KEY>` is the ticket key (`PROJ-260`, `GH-45`, or the markdown file's slug). `<key>` is lowercase. Run commands from the project root.
 
 `<dt>` is a command prefix: `"<skill>/bin/dt"` (`dt.exe` on Windows, called with `&` in PowerShell) for `start-run`; from then on the prefix its `DT` line prints, as `reference/rules.md` → *Commands* says. No such file → the install is incomplete: ask the user to run the skill's install script (`README.md`), then start again.
+
+## Update
+
+`--update` instead of a ticket → run `"<skill>/bin/dt" update`, with `--project` when `<skill>` is inside the project. Show the user its output and stop: the new instructions load in a new session. It refuses → report the reason; the user decides what happens to their changes.
 
 ## Start of every run
 

@@ -5,7 +5,7 @@ use crate::{
     agent::{self, AGENTS},
     read_json,
     shell::{self, on_path},
-    skill_root, Args, Output, Value,
+    skill_root, update, Args, Output, Value,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -429,6 +429,21 @@ pub fn run(a: &Args) -> Output {
     }
     if project {
         run.ignore_note()
+    }
+    if a.has("since") {
+        let changelog = fs::read_to_string(run.root.join("CHANGELOG.md")).unwrap_or_default();
+        let changes = update::changes(&changelog, a.get("since"));
+        if !changes.is_empty() {
+            println!("CHANGES since {}:\n\n{changes}\n", a.get("since"))
+        }
+    }
+    let here = if project {
+        run.base.as_path()
+    } else {
+        Path::new("")
+    };
+    if let Some(note) = update::pin_note(here) {
+        println!("{note}")
     }
     if !apply && run.planned {
         println!("PLAN only: rerun with --apply after the user approves. Restart the agent session afterwards if it loads skills at start.")

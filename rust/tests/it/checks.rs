@@ -868,11 +868,11 @@ fn gate_config() -> Value {
     })
 }
 fn gate_log(label: &str, step: &str) -> String {
-    std::fs::read_to_string(
-        std::env::temp_dir().join(format!("delivering-tickets/proj-1/{label}/{step}.log")),
-    )
-    .unwrap()
-    .replace('\r', "")
+    let file = std::env::temp_dir().join(format!("delivering-tickets/proj-1/{label}/{step}.log"));
+    let log = std::fs::read_to_string(&file).unwrap();
+    // The folder outlives the test run: a log left behind would pass for the next run's.
+    std::fs::remove_file(&file).unwrap();
+    log.replace('\r', "")
 }
 
 #[test]
@@ -1047,7 +1047,9 @@ fn slice_gate_is_red_when_a_named_test_cannot_run() {
     };
     run("it-typo", "src/discount.js,src/discuont.test.js")
         .code(1)
-        .line("RED   tests — test files not found: src/discuont.test.js");
+        .line("RED   tests — test files not found: src/discuont.test.js")
+        .has("GREEN tests");
+    assert!(gate_log("it-typo", "tests").contains("src/discount.test.js"));
     // A test the ticket deletes, before and after the commit, is a change and not a wrong path.
     std::fs::remove_file(p.path("src/cart.test.js")).unwrap();
     run("it-deleted", "src/cart.test.js").has("SKIP  tests — no test selected");

@@ -137,12 +137,15 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             "test files not found: {}",
             unknown.join(", ")
         )))
-    } else if !files.is_empty() && !related.is_empty() {
+    }
+    if !files.is_empty() && !related.is_empty() {
         add(&mut result, "tests", fill(related)?)
     } else {
         let selected = tests(cfg, &files)?;
         if selected.is_empty() {
-            result.push(Step::Skip("tests", "no test selected for these files"))
+            if unknown.is_empty() {
+                result.push(Step::Skip("tests", "no test selected for these files"))
+            }
         } else if cmd("testFiles").is_empty() {
             let named: Vec<_> = selected
                 .iter()

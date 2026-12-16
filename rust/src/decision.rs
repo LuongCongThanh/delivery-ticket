@@ -77,13 +77,13 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         Ok(u) => u,
         Err(e) => return Ok((1, format!("DECISION RED: {e}"))),
     };
-    let size = updated.len() as u64;
+    let size = updated.chars().count() as u64;
     let limit = config::integer(cfg, "/docLimits/spec");
     fs::write(file, updated).map_err(|e| e.to_string())?;
     Ok((
         0,
         format!(
-            "DECISION OK {} · spec {size} B / {limit} B{}",
+            "DECISION OK {} · spec {size} chars / {limit} chars{}",
             if setting { a.get("q") } else { "row added" },
             if size > limit { " (OVER LIMIT)" } else { "" }
         ),

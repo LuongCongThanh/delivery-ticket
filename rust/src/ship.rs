@@ -23,13 +23,29 @@ fn slug(title: &str) -> String {
         .take(40)
         .collect()
 }
-fn subject_pattern(template: &str, key: &str) -> Result<Regex, String> {
+/// The tracker's id that starts a slug key: `107` in `107-shared-store` with `git.keyPattern` `\d+`.
+fn short_id<'a>(cfg: &Value, key: &'a str) -> Result<Option<&'a str>, String> {
+    let pattern = config::pattern(config::string(cfg, "/git/keyPattern"))?;
+    Ok(pattern
+        .find(key)
+        .map(|m| m.range())
+        .filter(|r| r.start == 0 && r.end > 0 && key[r.end..].starts_with(['-', '_']))
+        .map(|r| &key[r])
+        // A part without a digit is an ordinary word, as in `login-form`.
+        .filter(|id| id.bytes().any(|b| b.is_ascii_digit())))
+}
+fn subject_pattern(template: &str, key: &str, id: Option<&str>) -> Result<Regex, String> {
     let mut out = String::from("^");
     let mut index = 0;
     for m in Regex::new("<[^>]+>").unwrap().find_iter(template) {
         out.push_str(&regex::escape(&template[index..m.start()]));
         if m.as_str() == "<KEY>" {
-            out.push_str(&regex::escape(key))
+            let names: Vec<_> = [Some(key), id]
+                .into_iter()
+                .flatten()
+                .map(regex::escape)
+                .collect();
+            out.push_str(&format!("(?:{})", names.join("|")))
         } else {
             out.push_str(".+")
         }
@@ -44,18 +60,31 @@ fn exists(r: &str) -> bool {
 fn ancestor(r: &str) -> bool {
     git(&["merge-base", "--is-ancestor", r, "HEAD"]).is_ok()
 }
-/// Finds the ticket key as a whole word.
-fn key_token(key: &str) -> Result<Regex, String> {
-    Regex::new(&format!(
-        r"(^|[^\p{{L}}\p{{N}}_-]){}($|[^\p{{L}}\p{{N}}_-])",
-        regex::escape(key)
-    ))
-    .map_err(|e| e.to_string())
+/// Finds the ticket key, or the id it starts with, as a whole word.
+// why: a bare number is also a duration or a count, so a numeric id needs the form of a reference. It may still be a
+// pull request's number: use this only with a second sign, such as the author date or a commit the base lacks.
+fn key_token(key: &str, id: Option<&str>) -> Result<Regex, String> {
+    let word = |s: &str| {
+        format!(
+            r"(?:^|[^\p{{L}}\p{{N}}_-]){}(?:$|[^\p{{L}}\p{{N}}_-])",
+            regex::escape(s)
+        )
+    };
+    let mut any = vec![word(key)];
+    if let Some(id) = id {
+        if id.bytes().all(|b| b.is_ascii_digit()) {
+            any.push(word(&format!("#{id}")));
+            any.push(format!(r"\({id}\)|\[{id}\]|^{id}:"))
+        } else {
+            any.push(word(id))
+        }
+    }
+    Regex::new(&any.join("|")).map_err(|e| e.to_string())
 }
 /// The commit on HEAD that an entry of `state.commits` stands for, or None when history lost it.
 // why: the state is part of the commit it describes, so it can never hold that commit's final sha. An amend or a
 // rebase changes the sha and keeps the author date, which identifies the commit in every clone.
-pub fn on_head(commit: &Value, key: &str) -> Option<String> {
+pub fn on_head(cfg: &Value, commit: &Value, key: &str) -> Option<String> {
     let sha = text(&commit["sha"]);
     if (7..=40).contains(&sha.len()) && sha.bytes().all(|b| b.is_ascii_hexdigit()) && ancestor(sha)
     {
@@ -65,11 +94,12 @@ pub fn on_head(commit: &Value, key: &str) -> Option<String> {
         .ok()?
         .timestamp()
         .to_string();
-    let token = key_token(key).ok()?;
+    let id = short_id(cfg, key).ok()?;
+    let token = key_token(key, id).ok()?;
     let log = git(&[
         "log",
         "--fixed-strings",
-        &format!("--grep={key}"),
+        &format!("--grep={}", id.unwrap_or(key)),
         "--format=%H %at %s",
         "HEAD",
         "--",
@@ -92,11 +122,12 @@ fn commits(
     on_origin: bool,
 ) -> Result<(), String> {
     let format = config::string(cfg, "/git/commitFormat");
-    let subject = subject_pattern(format, key)?;
+    let id = short_id(cfg, key)?;
+    let subject = subject_pattern(format, key, id)?;
     let mut stale = vec![];
     let mut known = vec![];
     for c in items(&s["commits"]) {
-        match on_head(c, key) {
+        match on_head(cfg, c, key) {
             Some(sha) => known.push(sha),
             None => stale.push(text(&c["sha"])),
         }
@@ -130,7 +161,7 @@ fn commits(
         None
     };
     if let Some(upstream) = upstream {
-        let token = key_token(key)?;
+        let token = key_token(key, id)?;
         let log = git(&[
             "log",
             "--format=%H %s",

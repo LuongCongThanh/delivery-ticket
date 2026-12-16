@@ -773,6 +773,31 @@ fn start_run_detects_the_agent_and_records_each_session_once() {
 }
 
 #[test]
+fn start_run_names_the_project_gotchas_where_code_is_touched() {
+    let p = Project::new(
+        json!({"paths":{"gotchas":"docs/bẫy/"}}),
+        &[
+            ("docs/bẫy/b.md", "b"),
+            ("docs/bẫy/a.md", "a"),
+            ("docs/bẫy/notes.txt", "x"),
+        ],
+    );
+    for phase in ["code", "verify", "review", "plan", "ship"] {
+        p.write(STATE, state(json!({"branch":"main","phase":phase})));
+        let r = p.dt_env(&args("start-run", &[]), &CODEX);
+        if matches!(phase, "plan" | "ship") {
+            r.lacks("docs/bẫy");
+        } else {
+            r.has("READ docs/bẫy/a.md\nREAD docs/bẫy/b.md\n")
+                .lacks("notes.txt");
+        }
+    }
+    std::fs::remove_dir_all(p.path("docs/bẫy")).unwrap();
+    p.write(STATE, state(json!({"branch":"main","phase":"code"})));
+    p.dt_env(&args("start-run", &[]), &CODEX).lacks("docs/bẫy");
+}
+
+#[test]
 fn start_run_finds_rewritten_history_and_commits_ahead_of_the_state() {
     let p = Project::new(json!({}), &[("src/a.js", "a")]);
     p.git(&["switch", "-q", "-c", "feat/PROJ-1-demo"]);

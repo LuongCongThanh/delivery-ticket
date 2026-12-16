@@ -3,5 +3,5 @@ exit 1
 --- stdout
 FAIL trace: AC02: no row in the test table
 FAIL trace: AC09: test row for an AC the spec does not have
-AC TRACE RED (spec 1425 B)
+AC TRACE RED (spec 1395 chars)
 --- stderr

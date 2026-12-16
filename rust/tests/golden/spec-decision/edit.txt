@@ -1,7 +1,7 @@
 $ dt spec-decision --key PROJ-1 --q Q1 --decision round down | floor --source người dùng G1, 2026-01-02
 exit 0
 --- stdout
-DECISION OK Q1 · spec 1475 B / 8192 B
+DECISION OK Q1 · spec 1441 chars / 8192 chars
 --- stderr
 --- wrote docs/tickets/PROJ-1/PROJ-1-spec.md
 # PROJ-1: Demo — Spec

@@ -53,6 +53,27 @@ fn check_scope() {
 }
 
 #[test]
+fn check_scope_expects_changes_to_the_tickets_own_file() {
+    let p = project(json!({}), &[]);
+    p.write("docs/tasks/1-demo.md", "status: in-progress");
+    p.write("docs/tasks/2-other.md", "status: done");
+    let source = |kind: &str| {
+        state(json!({"sources":{"ticket":{"kind":kind,"ref":"docs/tasks/1-demo.md"}}}))
+    };
+    for kind in ["markdown", "file"] {
+        p.write(STATE, source(kind));
+        p.dt(&args("check-scope", &[]))
+            .code(1)
+            .lacks("1-demo.md")
+            .has("unplanned file docs/tasks/2-other.md");
+    }
+    // The ref of a tracker is an id or a URL, never a file of the project.
+    p.write(STATE, source("jira"));
+    p.dt(&args("check-scope", &[]))
+        .has("unplanned file docs/tasks/1-demo.md");
+}
+
+#[test]
 fn check_scope_sorts_every_kind_of_file() {
     let spec = SPEC.replace(
         "`src/cart.js`",
@@ -366,6 +387,30 @@ fn collect_evidence() {
 }
 
 #[test]
+fn collect_evidence_reads_vitest_json() {
+    let map = json!({"TC-API-001":"AC01","TC-API-002":"AC02","TC-API-003":"AC02"}).to_string();
+    let p = project(json!({}), &[(MAP, &map)]);
+    let report = json!({"testResults":[
+        {"assertionResults":[
+            {"title":"TC-API-001 (AC01): returns 201","status":"passed","duration":1234.5,"failureMessages":[]},
+            {"title":"TC-API-002: rejects a bad total","status":"failed","duration":50,"failureMessages":["\u{1b}[31mError: expected 400\u{1b}[39m\n  at x"]}]},
+        {"assertionResults":[
+            {"title":"TC-API-003 later","status":"pending","failureMessages":[]},
+            {"title":"HTTP-2 is not a test id","status":"passed","failureMessages":[]}]}]});
+    p.write("vitest.json", report.to_string());
+    p.dt(&args("collect-evidence", &["--results", "vitest.json"]))
+        .code(0)
+        .line("PASS e2e/AC01/tc-api-001")
+        .line("FAIL e2e/AC02/tc-api-002")
+        .line("unmapped (not collected): HTTP-2 is not a test id")
+        .lacks("tc-api-003");
+    let meta = |at: &str| p.json(&format!("evidence/PROJ-1/e2e/{at}/meta.json"));
+    assert_eq!(meta("AC01/tc-api-001")["seconds"], json!(1.2));
+    assert_eq!(meta("AC01/tc-api-001")["error"], "");
+    assert_eq!(meta("AC02/tc-api-002")["error"], "Error: expected 400");
+}
+
+#[test]
 fn collect_evidence_without_inputs() {
     let p = project(json!({}), &[]);
     golden(
@@ -463,6 +508,44 @@ fn check_report() {
     golden("check-report/every gap", &p, &args("check-report", &[]));
     std::fs::remove_file(p.path(REPORT_FILE)).unwrap();
     golden("check-report/missing", &p, &args("check-report", &[]));
+}
+
+/// Vietnamese text takes up to three bytes per letter; the caps limit what a reader reads.
+#[test]
+fn size_caps_count_characters() {
+    let (spec, report) = (
+        SPEC.to_owned() + &"ệ".repeat(500),
+        REPORT.to_owned() + &"ệ".repeat(500),
+    );
+    let sizes = [spec.chars().count(), report.chars().count()];
+    // The report fixture shows AC02 as blocked.
+    let blocked = state(
+        json!({"blocked":[{"ac":"AC02","summary":"s","since":"2026-01-01","request":"r","recheck":"c","decision":"continue","resumePhase":"verify"}]}),
+    );
+    let p = project(
+        json!({"docLimits":{"spec":sizes[0],"report":sizes[1]}}),
+        &[
+            (SPEC_FILE, &spec),
+            (REPORT_FILE, &report),
+            (STATE, &blocked),
+        ],
+    );
+    p.dt(&args("check-report", &[]))
+        .code(0)
+        .line(&format!("REPORT OK ({} chars)", sizes[1]));
+    p.dt(&args("check-ac-trace", &[]))
+        .has(&format!("spec {} chars", sizes[0]))
+        .lacks("over the");
+    p.write(
+        "delivery.config.json",
+        json!({"docLimits":{"spec":sizes[0]-1,"report":sizes[1]-1}}).to_string(),
+    );
+    p.dt(&args("check-report", &[]))
+        .code(1)
+        .has(&format!("report is {} chars, over the cap", sizes[1]));
+    p.dt(&args("check-ac-trace", &[]))
+        .code(1)
+        .has(&format!("is {} chars, over the spec cap", sizes[0]));
 }
 
 #[test]
@@ -708,6 +791,75 @@ fn check_ship_matches_complete_keys() {
     }
 }
 
+/// A slug key such as `107-shared-store`, whose commits name only the tracker's number.
+#[test]
+fn a_slug_key_is_found_by_the_id_it_starts_with() {
+    let key = "107-shared-store";
+    let file = format!(".delivery/{key}/state.json");
+    let ship = ["check-ship", "--key", key];
+    for format in ["<type>(<scope>): <description>", "<KEY>: <description>"] {
+        let p = Project::new(
+            json!({"git":{"keyPattern":"\\d+","commitFormat":format}}),
+            &[("a", "a")],
+        );
+        p.git(&["switch", "-q", "-c", "feat/x"]);
+        let subject = match format.starts_with("<KEY>") {
+            true => "107: share counters",
+            false => "feat(auth): share counters (#107)",
+        };
+        p.write("a", "b");
+        let old = p.commit(subject);
+        let date = p.git(&["log", "-1", "--format=%aI"]);
+        p.write(
+            &file,
+            state(json!({"key":key,"branch":"feat/x","commits":[{"sha":old,"date":date}]})),
+        );
+        p.git(&["add", "-A"]);
+        p.git(&["commit", "-q", "--amend", "--no-edit"]);
+        assert_ne!(old, p.git(&["rev-parse", "HEAD"]));
+        p.dt(&ship).code(0).line("SHIP OK");
+    }
+
+    let p = Project::new(json!({"git":{"keyPattern":"\\d+"}}), &[("a", "a")]);
+    p.git(&["switch", "-q", "-c", "feat/x"]);
+    p.write(&file, state(json!({"key":key,"branch":"feat/x"})));
+    let own = [
+        "feat: a (107)",
+        "[107] b",
+        "fix: c, see #107",
+        "docs: close 107-shared-store",
+    ];
+    let foreign = [
+        "perf: wait 107 ms",
+        "feat: d (#1070)",
+        "feat: e (#108)",
+        "docs: close 107-other",
+    ];
+    for subject in own.iter().chain(&foreign) {
+        p.commit(subject);
+    }
+    let r = p.dt(&ship);
+    r.code(1);
+    for subject in own {
+        r.lacks(subject);
+    }
+    for subject in foreign {
+        r.has(subject);
+    }
+
+    let p = Project::new(json!({"git":{"keyPattern":"[a-z0-9]+"}}), &[("a", "a")]);
+    p.git(&["switch", "-q", "-c", "feat/x"]);
+    p.write(
+        ".delivery/login-form/state.json",
+        state(json!({"key":"login-form","branch":"feat/x"})),
+    );
+    p.commit("login-form: add it");
+    p.commit("fix: another login bug");
+    p.dt(&["check-ship", "--key", "login-form"])
+        .lacks("login-form: add it")
+        .has("fix: another login bug");
+}
+
 fn gate_config() -> Value {
     json!({
         "commands":{"lintFiles":"echo lint {files}","lint":"echo lint-all","typecheck":"echo tsc","testFiles":"echo tests {files}","e2eSpecs":"echo pw {specs}","e2eExclude":"--grep-invert \"{pattern}\""},
@@ -716,11 +868,11 @@ fn gate_config() -> Value {
     })
 }
 fn gate_log(label: &str, step: &str) -> String {
-    std::fs::read_to_string(
-        std::env::temp_dir().join(format!("delivering-tickets/proj-1/{label}/{step}.log")),
-    )
-    .unwrap()
-    .replace('\r', "")
+    let file = std::env::temp_dir().join(format!("delivering-tickets/proj-1/{label}/{step}.log"));
+    let log = std::fs::read_to_string(&file).unwrap();
+    // The folder outlives the test run: a log left behind would pass for the next run's.
+    std::fs::remove_file(&file).unwrap();
+    log.replace('\r', "")
 }
 
 #[test]
@@ -867,6 +1019,60 @@ fn slice_gate_without_commands_and_with_a_red_test() {
             &["--label", "it-scope", "--files", "README.md"],
         ),
     );
+}
+
+/// An API project: specs run with Vitest, and capability `e2e` (browser evidence) is off.
+#[test]
+fn slice_gate_runs_the_specs_without_capability_e2e() {
+    let p = project(
+        json!({"commands":{"e2eSpecs":"echo api {specs}&& exit 1"},"capabilities":{"e2e":{"enabled":false}}}),
+        &[],
+    );
+    let run = ["--label", "it-api", "--specs", "test/a.e2e-spec.ts"];
+    p.dt(&args("slice-gate", &run))
+        .code(1)
+        .has("RED   e2e")
+        .line("GATE RED");
+    assert!(gate_log("it-api", "e2e").contains("test/a.e2e-spec.ts"));
+    p.write("delivery.config.json", "{}");
+    p.dt(&args("slice-gate", &run))
+        .line("SKIP  e2e — commands.e2eSpecs is not configured");
+}
+
+#[test]
+fn slice_gate_is_red_when_a_named_test_cannot_run() {
+    let p = project(json!({"commands":{"testFiles":"echo {files}"}}), &[]);
+    let run = |label: &'static str, files: &'static str| {
+        p.dt(&args("slice-gate", &["--label", label, "--files", files]))
+    };
+    run("it-typo", "src/discount.js,src/discuont.test.js")
+        .code(1)
+        .line("RED   tests — test files not found: src/discuont.test.js")
+        .has("GREEN tests");
+    assert!(gate_log("it-typo", "tests").contains("src/discount.test.js"));
+    // A test the ticket deletes, before and after the commit, is a change and not a wrong path.
+    std::fs::remove_file(p.path("src/cart.test.js")).unwrap();
+    run("it-deleted", "src/cart.test.js").has("SKIP  tests — no test selected");
+    p.commit("PROJ-1: drop the cart test");
+    run("it-deleted", "src/cart.test.js").has("SKIP  tests — no test selected");
+
+    p.write("delivery.config.json", "{}");
+    run("it-none", "src/discount.test.js")
+        .code(1)
+        .has("RED   tests — commands.testFiles is not configured")
+        .has("src/discount.test.js");
+    p.dt(&args(
+        "slice-gate",
+        &[
+            "--label",
+            "it-spec",
+            "--files",
+            "src/discount.test.js",
+            "--specs",
+            "src/discount.test.js",
+        ],
+    ))
+    .lacks("RED   tests");
 }
 
 #[test]

@@ -97,4 +97,4 @@ Gates, respec, docs, ship and done stay in the main session; done's retro note d
 
 - A sub-agent ends at "write state, return" (`reference/sub-agent.md`); whatever a phase file says after that point, the main session does.
 - **Continue, never respawn**: answers and the next round go to the same sub-agent when the agent can message it.
-- **Prompt = addresses**: the `DT` line, key, slice or phase, mode, and the paths to read (`reference/sub-agent.md` first, then `reference/rules.md`, the phase file, the project gotchas it names, `state.json`, the slice's plan and spec rows).
+- **Prompt = addresses**: the `DT` line, key, slice or phase, mode, and the paths to read (`reference/sub-agent.md` first, then `reference/rules.md`, the phase file, the project gotchas `start-run` lists in code, verify and review, `state.json`, the slice's plan and spec rows).

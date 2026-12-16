@@ -4,7 +4,7 @@ Browser tests prove the ACs a user sees: flows, navigation, what a request sends
 
 ## When it applies
 
-On when the project has Playwright or Cypress set up and the user approves. Off → ACs are proven with unit / component tests only, and the plan says so per AC.
+On when the project has Playwright or Cypress set up and the user approves. Off → no browser evidence: ACs are proven with unit / component tests, plus the API specs of `commands.e2eSpecs` when the project has them, and the plan says so per AC.
 
 ## Config
 
@@ -29,7 +29,7 @@ On when the project has Playwright or Cypress set up and the user approves. Off 
 
 ## Rules for every E2E test of the ticket
 
-- **Title** = `<TC id>: <the AC outcome it proves>`, in English: `TC-CART-003: total shows 2 decimals`, not `TC-CART-003: click total`. `collect-evidence` maps a test by that prefix (`evidence-map.json`), and file names are built from the rest.
+- **Title** = `<TC id>: <the AC outcome it proves>`, in English: `TC-CART-003: total shows 2 decimals`, not `TC-CART-003: click total`. `collect-evidence` maps a test by that prefix (`evidence-map.json`; `[TC-CART-003] …` and `TC-CART-003 (AC02): …` work too), and file names are built from the rest.
 - **Mocked by default.** Mock the backend at the network layer with fixtures that follow the saved contract (`api-contract`). A test against a real environment is a real-API test (capability `real-api`), kept in the project's real-API files.
 - **Stable waits.** Wait for the element or the response the AC is about; never a fixed sleep, never "network idle" on an app that streams.
 - **No focused or skipped tests** are committed (`guards.forbiddenTestPatterns`, git hook).
@@ -54,4 +54,4 @@ With `evidence.media: false` neither produces files worth keeping; the JSON resu
 
 ## Cypress
 
-`collect-evidence` reads the Playwright JSON format. With Cypress, map each spec file in `evidence-map.json` (a file key: PASS when the verify gate ran it green), and keep the Cypress run's console summary in the verify log.
+`collect-evidence` reads Playwright, Vitest and Jest JSON. With Cypress, map each spec file in `evidence-map.json` (a file key: PASS when the verify gate ran it green), and keep the Cypress run's console summary in the verify log.

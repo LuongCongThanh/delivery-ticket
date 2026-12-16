@@ -50,10 +50,27 @@ pub fn tests(cfg: &Value, files: &[String]) -> Result<Vec<String>, String> {
     Ok(selected.into_iter().collect())
 }
 
+/// Test files named for the check that git has never seen: a wrong path, not a deleted test.
+fn unknown_tests(cfg: &Value, files: &[String]) -> Result<Vec<String>, String> {
+    let pattern = scope::test_pattern(cfg)?;
+    let mut unknown = vec![];
+    for f in files {
+        if pattern.find(f).is_none() || Path::new(f).exists() {
+            continue;
+        }
+        let history = scope::git(&["--literal-pathspecs", "log", "-1", "--format=%H", "--", f]);
+        if history.unwrap_or_default().trim().is_empty() {
+            unknown.push(f.clone())
+        }
+    }
+    Ok(unknown)
+}
+
 enum Step {
     Trace(bool),
     Run(String, String),
-    Skip(&'static str),
+    Skip(&'static str, &'static str),
+    Fail(String),
     Scope,
 }
 fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, String> {
@@ -71,6 +88,7 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     let dirs = scope::directories(cfg, key);
     let specs = split(a.get("specs"));
     shell::check_names(files.iter().chain(&specs))?;
+    let unknown = unknown_tests(cfg, &files)?;
     let docs = Regex::new(r"(?i)\.(md|txt|png|jpe?g|gif|webm|mp4|zip)$").unwrap();
     files.retain(|f| {
         !dirs.iter().any(|p| f.starts_with(p)) && !docs.is_match(f) && Path::new(f).exists()
@@ -113,14 +131,35 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
         );
     }
     let related = tool("related-tests");
+    // why: a test the ticket names must run; skipping it would let the gate go green without it.
+    if !unknown.is_empty() {
+        result.push(Step::Fail(format!(
+            "test files not found: {}",
+            unknown.join(", ")
+        )))
+    }
     if !files.is_empty() && !related.is_empty() {
         add(&mut result, "tests", fill(related)?)
     } else {
         let selected = tests(cfg, &files)?;
         if selected.is_empty() {
-            result.push(Step::Skip("no test selected for these files"))
+            if unknown.is_empty() {
+                result.push(Step::Skip("tests", "no test selected for these files"))
+            }
         } else if cmd("testFiles").is_empty() {
-            result.push(Step::Skip("commands.testFiles is not configured"))
+            let named: Vec<_> = selected
+                .iter()
+                .filter(|f| files.contains(f) && !specs.contains(f))
+                .cloned()
+                .collect();
+            result.push(if named.is_empty() {
+                Step::Skip("tests", "commands.testFiles is not configured")
+            } else {
+                Step::Fail(format!(
+                    "commands.testFiles is not configured, so these cannot run: {}",
+                    named.join(", ")
+                ))
+            })
         } else {
             add(
                 &mut result,
@@ -129,7 +168,10 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             )
         }
     }
-    if !specs.is_empty() && caps["e2e"]["enabled"] == true {
+    // why: capability `e2e` is about browser evidence; an API suite has specs to run without it.
+    if !specs.is_empty() && cmd("e2eSpecs").is_empty() {
+        result.push(Step::Skip("e2e", "commands.e2eSpecs is not configured"))
+    } else if !specs.is_empty() {
         let mut command = fill(cmd("e2eSpecs"))?.replace("{specs}", &quote(&specs));
         let accepted: Vec<_> = items(&s["acceptedRedTests"])
             .iter()
@@ -246,14 +288,8 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
                     if code == 0 { vec![] } else { excerpt(&log) },
                 )
             }
-            Step::Skip(why) => (
-                "tests".to_owned(),
-                "SKIP",
-                None,
-                why.to_owned(),
-                None,
-                vec![],
-            ),
+            Step::Skip(name, why) => (name.to_owned(), "SKIP", None, why.to_owned(), None, vec![]),
+            Step::Fail(why) => ("tests".to_owned(), "RED", None, why, None, vec![]),
             Step::Scope => {
                 let problems = scope::inspect(cfg, s, key, "")
                     .map(|r| r.problems)

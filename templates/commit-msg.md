@@ -9,4 +9,4 @@
 - <docs: spec, plan, report, state, evidence>
 ```
 
-Language: config `git.commitLanguage` (default English). No AI attribution. Write it to `.delivery/<key>/commit-msg.txt`.
+Wrap body lines at 100 characters (commitlint's default limit). Language: config `git.commitLanguage` (default English). No AI attribution. Write it to `.delivery/<key>/commit-msg.txt`.

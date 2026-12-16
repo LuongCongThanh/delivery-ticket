@@ -78,6 +78,17 @@ fn tests<'a>(suite: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
         tests(child, out)
     }
 }
+/// Vitest and Jest JSON (`testResults`); tests that did not run are left out.
+fn runner_tests<'a>(report: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
+    for case in items(&report["testResults"])
+        .iter()
+        .flat_map(|file| items(&file["assertionResults"]))
+    {
+        if matches!(text(&case["status"]), "passed" | "failed") {
+            out.push((text(&case["title"]), case))
+        }
+    }
+}
 fn media(result: &Value, prefix: &str, dir: &Path) -> Result<Vec<String>, String> {
     let mut step = 0;
     let mut names = vec![];
@@ -221,7 +232,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
             output.push("WARN no verify gate summary: run slice-gate --label verify first".into())
         }
     }
-    let id_regex = Regex::new(r"^\[?([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[\]:]").unwrap();
+    let id_regex = Regex::new(r"^\[?([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[\]:(\s]").unwrap();
     let ansi = Regex::new(r"\x1b\[[0-9;]*m").unwrap();
     let at = now();
     let mut unmapped = vec![];
@@ -229,6 +240,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         let report = read_json(Path::new(input))?.ok_or_else(|| format!("Missing {input}"))?;
         let mut results = vec![];
         tests(&report, &mut results);
+        runner_tests(&report, &mut results);
         for (title, r) in results {
             let id = if mapping.contains_key(title) {
                 title
@@ -280,6 +292,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
             let err = r["errors"][0]["message"]
                 .as_str()
                 .or_else(|| r["error"]["message"].as_str())
+                .or_else(|| r["failureMessages"][0].as_str())
                 .unwrap_or("");
             let error = ansi
                 .replace_all(err, "")

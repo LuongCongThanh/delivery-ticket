@@ -1,0 +1,329 @@
+use crate::{
+    config, scope,
+    shell::{self, quote},
+    state::items,
+    Args, Output, Value,
+};
+use regex::Regex;
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+fn split(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|f| !f.is_empty())
+        .map(String::from)
+        .collect()
+}
+/// The test files next to the given files, and the given files that are tests themselves.
+pub fn tests(cfg: &Value, files: &[String]) -> Result<Vec<String>, String> {
+    let pattern = scope::test_pattern(cfg)?;
+    let mut selected = BTreeSet::new();
+    for f in files {
+        if pattern.find(f).is_some() {
+            selected.insert(f.clone());
+            continue;
+        }
+        let (dir, name) = f
+            .rsplit_once('/')
+            .map_or((String::new(), f.as_str()), |(d, n)| (format!("{d}/"), n));
+        let (stem, ext) = name
+            .rsplit_once('.')
+            .map_or((name, String::new()), |(s, e)| (s, format!(".{e}")));
+        let mut candidates = vec![
+            format!("{dir}{stem}.test{ext}"),
+            format!("{dir}{stem}.spec{ext}"),
+            format!("{dir}__tests__/{stem}.test{ext}"),
+            format!("{dir}__tests__/{stem}{ext}"),
+            format!("{dir}test_{stem}{ext}"),
+            format!("{dir}{stem}_test{ext}"),
+        ];
+        if ext == ".py" {
+            candidates.push(format!("tests/test_{stem}.py"))
+        }
+        selected.extend(candidates.into_iter().filter(|f| Path::new(f).exists()));
+    }
+    Ok(selected.into_iter().collect())
+}
+
+enum Step {
+    Trace(bool),
+    Run(String, String),
+    Skip(&'static str),
+    Scope,
+}
+fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, String> {
+    if !key
+        .chars()
+        .all(|c| c.is_alphanumeric() || "-_.#".contains(c))
+    {
+        return Err("Invalid ticket key for project commands".into());
+    }
+    let mut files = if a.get("files").is_empty() {
+        scope::changed("")?
+    } else {
+        split(a.get("files"))
+    };
+    let dirs = scope::directories(cfg, key);
+    let specs = split(a.get("specs"));
+    shell::check_names(files.iter().chain(&specs))?;
+    let docs = Regex::new(r"(?i)\.(md|txt|png|jpe?g|gif|webm|mp4|zip)$").unwrap();
+    files.retain(|f| {
+        !dirs.iter().any(|p| f.starts_with(p)) && !docs.is_match(f) && Path::new(f).exists()
+    });
+    let wide = Regex::new(r"^(final|verify|review-r[0-9]+|retro)$")
+        .unwrap()
+        .is_match(a.get("label"));
+    let cmd = |k: &str| cfg["commands"][k].as_str().unwrap_or("");
+    let caps = &cfg["capabilities"];
+    let tool = |name: &str| {
+        if caps[name]["enabled"] == true {
+            caps[name]["tool"].as_str().unwrap_or("")
+        } else {
+            ""
+        }
+    };
+    let fill = |v: &str| shell::fill(v, &files);
+    let mut result = Vec::new();
+    let add = |list: &mut Vec<Step>, n: &str, c: String| {
+        if !c.is_empty() {
+            list.push(Step::Run(n.into(), c))
+        }
+    };
+    let lint = if !files.is_empty() && !cmd("lintFiles").is_empty() {
+        fill(cmd("lintFiles"))?
+    } else {
+        fill(cmd("lint"))?
+    };
+    add(&mut result, "lint", lint);
+    if wide || cfg["gate"]["typecheckOnSlice"] == true {
+        let scoped = tool("scoped-typecheck");
+        add(
+            &mut result,
+            "typecheck",
+            if scoped.is_empty() {
+                fill(cmd("typecheck"))?
+            } else {
+                fill(scoped)?
+            },
+        );
+    }
+    let related = tool("related-tests");
+    if !files.is_empty() && !related.is_empty() {
+        add(&mut result, "tests", fill(related)?)
+    } else {
+        let selected = tests(cfg, &files)?;
+        if selected.is_empty() {
+            result.push(Step::Skip("no test selected for these files"))
+        } else if cmd("testFiles").is_empty() {
+            result.push(Step::Skip("commands.testFiles is not configured"))
+        } else {
+            add(
+                &mut result,
+                "tests",
+                shell::fill(cmd("testFiles"), &selected)?,
+            )
+        }
+    }
+    if !specs.is_empty() && caps["e2e"]["enabled"] == true {
+        let mut command = fill(cmd("e2eSpecs"))?.replace("{specs}", &quote(&specs));
+        let accepted: Vec<_> = items(&s["acceptedRedTests"])
+            .iter()
+            .filter_map(|i| i["id"].as_str())
+            .collect();
+        if !accepted.is_empty() && !cmd("e2eExclude").is_empty() {
+            command.push(' ');
+            command.push_str(&fill(cmd("e2eExclude"))?.replace("{pattern}", &accepted.join("|")));
+        }
+        add(&mut result, "e2e", command);
+    }
+    if let Some(caps) = caps.as_object() {
+        for (n, cap) in caps {
+            if cap["enabled"] == true {
+                if let Some(c) = cap["check"].as_str() {
+                    add(
+                        &mut result,
+                        &format!("cap:{n}"),
+                        fill(c)?.replace("{key}", key),
+                    )
+                }
+            }
+        }
+    }
+    for script in items(&cfg["projectScripts"]) {
+        if script["required"] == true
+            && (script["phase"] == "always"
+                || script["phase"] == if wide { "verify" } else { "code" })
+        {
+            add(
+                &mut result,
+                &format!("script:{}", script["name"].as_str().unwrap_or("")),
+                fill(script["command"].as_str().unwrap_or(""))?,
+            );
+        }
+    }
+    result.push(Step::Scope);
+    let no_real = !a.get("trace-no-real").is_empty();
+    if no_real || !a.get("trace").is_empty() {
+        result.push(Step::Trace(no_real));
+    }
+    Ok(result)
+}
+
+fn execute(command: &str, timeout: Duration) -> Result<(bool, String), String> {
+    let run = shell::capture(command, timeout, &[]).map_err(|e| e.to_string())?;
+    let note = if run.timed_out {
+        "\nCommand timed out"
+    } else {
+        ""
+    };
+    Ok((
+        run.ok,
+        format!("$ {command}\n{}{}{note}", run.stdout, run.stderr),
+    ))
+}
+fn excerpt(log: &str) -> Vec<String> {
+    let re = Regex::new("(?i)error|fail|✖|✗|×|expected|received|assert|not ok|exception|traceback")
+        .unwrap();
+    let mut lines: Vec<_> = log.lines().filter(|l| re.is_match(l)).take(12).collect();
+    if lines.is_empty() {
+        lines = log
+            .lines()
+            .rev()
+            .filter(|l| !l.is_empty())
+            .take(12)
+            .collect();
+        lines.reverse();
+    }
+    lines
+        .iter()
+        .map(|l| l.chars().take(300).collect())
+        .collect()
+}
+pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
+    let label = a.get("label");
+    if label.contains(['/', '\\', ':']) || matches!(label, "." | "..") {
+        return Err("Invalid gate label".into());
+    }
+    let timeout = Duration::from_millis(config::integer(cfg, "/gate/timeoutMs"));
+    let raw = std::env::temp_dir()
+        .join("delivering-tickets")
+        .join(key.to_lowercase())
+        .join(label);
+    fs::create_dir_all(&raw).map_err(|e| e.to_string())?;
+    let mut out = vec![];
+    let mut rows = vec![
+        format!("# Gate {label}"),
+        String::new(),
+        "| Step | Status | Time | Log / note |".into(),
+        "| --- | --- | --- | --- |".into(),
+    ];
+    let mut details = vec![];
+    let mut bad = false;
+    let safe = Regex::new("[^a-zA-Z0-9-]+").unwrap();
+    for step in steps(cfg, s, key, a)? {
+        let (name, status, seconds, note, log, errors) = match step {
+            Step::Trace(no_real) => {
+                let start = Instant::now();
+                let (code, output) =
+                    crate::trace::run(cfg, s, key, "", no_real).unwrap_or_else(|e| (2, e));
+                let log = format!(
+                    "$ dt check-ac-trace --key {key}{}\n{output}\n",
+                    if no_real { " --no-real" } else { "" }
+                );
+                let file = raw.join("ac-trace.log");
+                fs::write(&file, &log).map_err(|e| e.to_string())?;
+                (
+                    "ac-trace".into(),
+                    if code == 0 { "GREEN" } else { "RED" },
+                    Some(format!("{:.1}", start.elapsed().as_secs_f64())),
+                    String::new(),
+                    Some(file.to_string_lossy().replace('\\', "/")),
+                    if code == 0 { vec![] } else { excerpt(&log) },
+                )
+            }
+            Step::Skip(why) => (
+                "tests".to_owned(),
+                "SKIP",
+                None,
+                why.to_owned(),
+                None,
+                vec![],
+            ),
+            Step::Scope => {
+                let problems = scope::inspect(cfg, s, key, "")
+                    .map(|r| r.problems)
+                    .unwrap_or_else(|e| vec![e]);
+                let (status, note) = if problems.is_empty() {
+                    ("GREEN", "ok".into())
+                } else {
+                    ("RED", format!("{} problem(s)", problems.len()))
+                };
+                (
+                    "scope".into(),
+                    status,
+                    Some("0".into()),
+                    note,
+                    None,
+                    problems,
+                )
+            }
+            Step::Run(name, cmd) => {
+                let start = Instant::now();
+                let (ok, log) = execute(&cmd, timeout)?;
+                let f = raw.join(format!("{}.log", safe.replace_all(&name, "_")));
+                fs::write(&f, &log).map_err(|e| e.to_string())?;
+                (
+                    name,
+                    if ok { "GREEN" } else { "RED" },
+                    Some(format!("{:.1}", start.elapsed().as_secs_f64())),
+                    String::new(),
+                    Some(f.to_string_lossy().replace('\\', "/")),
+                    if ok { vec![] } else { excerpt(&log) },
+                )
+            }
+        };
+        let value = log
+            .as_ref()
+            .map_or_else(|| note.clone(), |l| format!("`{l}`"));
+        rows.push(format!(
+            "| {name} | {status} | {} s | {value} |",
+            seconds.as_deref().unwrap_or("—")
+        ));
+        let time = seconds
+            .filter(|v| v != "0")
+            .map_or(String::new(), |v| format!(" ({v} s)"));
+        let suffix = if note.is_empty() {
+            String::new()
+        } else {
+            format!(" — {note}")
+        };
+        out.push(format!("{status:<5} {name}{time}{suffix}"));
+        if status == "RED" {
+            bad = true;
+            if !errors.is_empty() {
+                details.push(format!("### {name}\n\n```text\n{}\n```", errors.join("\n")))
+            }
+            out.extend(errors.iter().map(|e| format!("      {e}")));
+            if let Some(l) = log {
+                out.push(format!("      log: {l}"))
+            }
+        }
+    }
+    let verdict = if bad { "GATE RED" } else { "GATE GREEN" };
+    rows.push(String::new());
+    rows.extend(details);
+    rows.extend([String::new(), verdict.into(), String::new()]);
+    let summary = format!(
+        "{}logs/gate/{label}/summary.md",
+        scope::directories(cfg, key)[1]
+    );
+    fs::create_dir_all(Path::new(&summary).parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::write(&summary, rows.join("\n")).map_err(|e| e.to_string())?;
+    out.extend([format!("summary: {summary}"), verdict.into()]);
+    Ok((bad.into(), out.join("\n")))
+}

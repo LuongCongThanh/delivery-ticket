@@ -2,10 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/LuongCongThanh/delivery-ticket/config/delivery.config.schema.json",
   "title": "delivering-tickets project config",
-  "description": "delivery.config.json at the project root. Every field is optional: missing fields take the skill's defaults (scripts/lib/config.mjs).",
+  "description": "delivery.config.json at the project root. Every field is optional: missing fields take the skill's defaults (config/defaults.json).",
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
     "$schema": { "type": "string" },
     "language": { "type": "string", "description": "Language of every output and ticket document, e.g. vi, en." },
     "agents": {
@@ -30,7 +31,7 @@
     },
     "commands": {
       "type": "object",
-      "description": "Shell commands. Placeholders: {files}, {specs}, {pattern}, {key}, {skill}.",
+      "description": "Shell commands. Placeholders: {files}, {specs}, {pattern}, {key}, {skill}, {dt} (the skill's dt command).",
       "properties": {
         "install": { "type": "string" },
         "lint": { "type": "string" },

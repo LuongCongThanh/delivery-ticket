@@ -1,6 +1,6 @@
 # state.json
 
-`.delivery/<key>/state.json`, committed with the ticket (ADR 0005). Created in phase 1; updated at the end of every phase, slice and gate through `set-state.mjs` and `transition-state.mjs`. Never holds a token, password or secret.
+`.delivery/<key>/state.json`, committed with the ticket (ADR 0005). Created in phase 1; updated at the end of every phase, slice and gate through `set-state` and `transition-state`. Never holds a token, password or secret.
 
 ```json
 {
@@ -45,13 +45,19 @@
 - `phase`: `spec | plan | g1 | code | test-real | verify | review | g2 | ship | done | respec | blocked`. `test-real` only with capability `real-api`.
 - During `phase: "spec"` the state may lack `branch`, `next` and `mode`; from `plan` onward all three are required.
 - `slices[]`: ids unique, every `dependsOn` exists, no cycles; `status` `todo → code → done`; `startedAt` written with `code`. `handoff` ≤ 5 lines, only what later slices reuse; a work log belongs nowhere.
-- `sources.<name>`: `{ kind, ref, version, snapshot }`. `kind` ∈ `jira | github | markdown | confluence | notion | gdocs | openapi | file`; `version` is what the source reports (timestamp, version number, or the content sha256 for a file / markdown ticket). `apiContract` (capability `api-contract`) adds `pattern` and `scopedSha256`. `null` = not used.
-- `source-fingerprints.json` (next to the state): sha256 of every snapshot and mockup file; `check-source-fingerprint.mjs --check` detects local changes, `--update` runs only after phase 1 or respec saves an accepted version.
+- `sources.<name>`: `{ kind, ref, version, snapshot }`. `kind` ∈ `jira | github | markdown | confluence | notion | google-docs | url | openapi | file`; `version` is what the source reports (timestamp, version number, or the content sha256 for a file / markdown ticket). `apiContract` (capability `api-contract`) adds `pattern` and `scopedSha256`. `null` = not used.
+- `source-fingerprints.json` (next to the state): sha256 of every snapshot and mockup file; `<dt> check-source-fingerprint --check` detects local changes, `--update` runs only after phase 1 or respec saves an accepted version.
 - `delta` (respec only, until its commit): `{ acs, files, tests, tcs, base }`.
-- `blocked[]`: `ac`, `summary`, `since`, `request`, `recheck` (exit 0 = fixed), `decision` (`wait | continue | wip-commit`), `resumePhase` (`spec | plan | code | test-real | verify | review`). `check-state.mjs` rejects an incomplete item.
+- `blocked[]`: `ac`, `summary`, `since`, `request`, `recheck` (exit 0 = fixed), `decision` (`wait | continue | wip-commit`), `resumePhase` (`spec | plan | code | test-real | verify | review`). `check-state` rejects an incomplete item.
 - `approvedMutations` / `devRecords` (capability `real-api`): writes approved at G1 / writes made.
-- `userRequested`, `acceptedPreexisting`, `acceptedRedTests`, `gates`, `approvedMutations`: user-owned; only the main session writes them, after the user's answer. `acceptedPreexisting` entries ending in `/` keep a whole folder; never staged.
-- `notes`: the reasoning behind each spec section 5 answer, keyed by its id; read only when the answer is challenged.
+- `approvedLargeFiles`: paths over `evidence.maxFileMB` the user agreed to commit; `check-staged` passes them.
+- User-owned fields (listed in `reference/sub-agent.md`) are written after the user's answer.
+- `acceptedPreexisting`: files of other work, never staged; an entry ending in `/` keeps a whole folder.
+- `notes`: the reasoning behind each spec section 5 answer, keyed by its id, read only when the answer is challenged; and what a sub-agent found for an open *needs user* item, keyed by AC or test id.
 - `next`: the one concrete next action, rewritten after every step.
-- `commits[]`: `{ sha, date, note? }`; `note` records a WIP commit or a hook bypass the user ran.
-- `sessions[]`: `{ id, agent, since }`, written by `start-run.mjs`. `transitions[]` and `lastTransition`: appended by `transition-state.mjs`. Never edit them by hand.
+- `commits[]`: `{ sha, date, note? }`; `date` is the full author date (`git log -1 --format=%aI`), `note` records a WIP commit or a hook bypass the user ran. An amend or rebase changes the sha and keeps the date: `start-run` then prints `COMMIT MOVED <old> -> <new>`; use `<new>` in git commands and leave the entry.
+- `sessions[]`: `{ id, agent, since }`, written by `start-run`. `transitions[]` and `lastTransition`: appended by `transition-state`. Never edit them by hand.
+
+## Concurrent updates
+
+On `State conflict`, re-read the ticket and check whether the intended change still applies before retrying. The three state writers hold `state.json.lock` during comparison and replacement. After an interrupted write, confirm the PID recorded in the lock has exited and no other session is writing before removing a stale lock. Keep `state.json` as the last committed write. Exclude leftover temporary files and locks from staging.

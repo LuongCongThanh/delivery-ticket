@@ -29,7 +29,7 @@ Then the main session asks the user any *Needs user* item, picks the next ready 
 One command, one call. It runs the config's commands (lint, typecheck when fast, the selected tests, the slice's E2E specs) plus every enabled capability check, writes full logs to `.delivery/<key>/logs/gate/<label>/` and prints a short table. Green is claimed only from its `GATE GREEN` line:
 
 ```bash
-node <skill>/scripts/slice-gate.mjs --key <KEY> --label <slice> --files <the slice's files, comma-separated> [--specs <the slice's E2E specs>]
+<dt> slice-gate --key <KEY> --label <slice> --files <the slice's files, comma-separated> [--specs <the slice's E2E specs>]
 ```
 
 `GATE RED` → read only the failing rows; open the named log only when that is not enough. Fix, run again.
@@ -40,4 +40,4 @@ After the last slice, run it once over every changed file with `--label final --
 
 - Every slice is `done` with its `handoff`; the `final` check printed `GATE GREEN`.
 - Bug with a `redCommand`: green on the original scenario, no debug tag left.
-- `transition-state.mjs --key <KEY> --to <test-real when real-api is on, else verify> --next "<next phase action>" --reason "all slices and final check green"`.
+- `<dt> transition-state --key <KEY> --to <test-real when real-api is on, else verify> --next "<next phase action>" --reason "all slices and final check green"`.

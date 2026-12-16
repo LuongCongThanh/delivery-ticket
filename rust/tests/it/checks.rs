@@ -1,0 +1,890 @@
+//! Scope, trace, test design, evidence, gate, report, staged and ship checks.
+use crate::common::*;
+use serde_json::{json, Value};
+
+const REPORT_FILE: &str = "docs/tickets/PROJ-1/PROJ-1-report.md";
+const REPORT: &str = include_str!("fixtures/report.md");
+const MAP: &str = ".delivery/proj-1/evidence-map.json";
+const DESIGN: &str = ".delivery/proj-1/test-design.json";
+/// Stands in for focused-test syntax: a project guard can forbid writing it, and the patterns come from the config.
+const FOCUS: &str = "FOCUSED_TEST_MARKER";
+
+fn args<'a>(command: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
+    [&[command], &KEY[..], rest].concat()
+}
+fn project(config: Value, extra: &[(&str, &str)]) -> Project {
+    let s = state(json!({}));
+    let base = [
+        (SPEC_FILE, SPEC),
+        (STATE, s.as_str()),
+        ("src/discount.js", "a"),
+        ("src/discount.test.js", "b"),
+        ("src/cart.test.js", "c"),
+    ];
+    Project::new(config, &[&base[..], extra].concat())
+}
+
+#[test]
+fn check_scope() {
+    let p = project(json!({"sharedPaths":["shared/"]}), &[]);
+    p.write("src/discount.js", "edited");
+    golden("check-scope/planned", &p, &args("check-scope", &[]));
+    p.write("src/unplanned.js", "new");
+    p.write("shared/x.js", "new");
+    golden(
+        "check-scope/unplanned and shared",
+        &p,
+        &args("check-scope", &[]),
+    );
+    p.write(STATE, state(json!({"userRequested":[{"files":["src/unplanned.js"]}],"acceptedPreexisting":["shared/"]})));
+    golden(
+        "check-scope/requested and accepted",
+        &p,
+        &args("check-scope", &[]),
+    );
+    let base = p.git(&["rev-parse", "HEAD"]);
+    p.commit("PROJ-1: work");
+    golden("check-scope/since head", &p, &args("check-scope", &[]));
+    p.dt(&args("check-scope", &["--since", &base]))
+        .code(0)
+        .has("planned 1 · requested 1");
+    std::fs::remove_file(p.path(SPEC_FILE)).unwrap();
+    golden("check-scope/no spec", &p, &args("check-scope", &[]));
+}
+
+#[test]
+fn check_scope_sorts_every_kind_of_file() {
+    let spec = SPEC.replace(
+        "`src/cart.js`",
+        "`src/cart.js` `src/shared/money.js` Cart.tsx `src/Đơn hàng.js`",
+    );
+    let config = json!({"sharedPaths":["src/shared/"],"localePaths":["locales/"]});
+    let p = project(config, &[(SPEC_FILE, &spec)]);
+    for f in [
+        "src/discount.js",
+        "src/discount.test.js",
+        "src/components/Cart.tsx",
+        "src/other.js",
+        "src/other.test.js",
+        "src/shared/money.js",
+        "src/shared/date.js",
+        "src/Đơn hàng.js",
+        "evidence/PROJ-1/INDEX.md",
+        "e2e/cart.spec.ts",
+        "locales/en.json",
+        "src/__snapshots__/a.snap",
+        "GLOSSARY.md",
+        "docs/adr/0001-x.md",
+        ".delivery/retro-queue.md",
+    ] {
+        p.write(f, "new");
+    }
+    golden("check-scope/every kind", &p, &args("check-scope", &[]));
+}
+
+#[test]
+fn check_scope_before_the_first_commit() {
+    let p = Project::uncommitted(
+        json!({}),
+        &[
+            (SPEC_FILE, SPEC),
+            (STATE, &state(json!({}))),
+            ("x.txt", "x"),
+        ],
+    );
+    p.dt(&args("check-scope", &[]))
+        .code(1)
+        .line("FAIL scope: unplanned file x.txt: add it to its AC's plan row, or revert it");
+}
+
+#[test]
+fn check_ac_trace() {
+    let p = project(json!({}), &[]);
+    golden("check-ac-trace/valid", &p, &args("check-ac-trace", &[]));
+    let caps = json!({"capabilities":{"e2e":{"enabled":true},"real-api":{"enabled":true}},"docLimits":{"spec":12}});
+    let p = project(caps, &[]);
+    golden(
+        "check-ac-trace/capabilities and size",
+        &p,
+        &args("check-ac-trace", &[]),
+    );
+    golden(
+        "check-ac-trace/no real",
+        &p,
+        &args("check-ac-trace", &["--no-real"]),
+    );
+    let range = SPEC.replace("10% over 100 | —", "10% over 100 | TC-A-01..03");
+    let p = project(json!({}), &[(SPEC_FILE, &range)]);
+    p.write("e2e/cart.js", "TC-A-01 TC-A-020 TC-A-03");
+    golden("check-ac-trace/range", &p, &args("check-ac-trace", &[]));
+    std::fs::remove_file(p.path("src/cart.test.js")).unwrap();
+    golden(
+        "check-ac-trace/missing test file",
+        &p,
+        &args("check-ac-trace", &[]),
+    );
+    let rows = SPEC.replace("| AC02 | `src/cart.js`", "| AC09 | `src/cart.js`");
+    golden(
+        "check-ac-trace/row mismatch",
+        &project(json!({}), &[(SPEC_FILE, &rows)]),
+        &args("check-ac-trace", &[]),
+    );
+    let index = "| AC | Kind | Result |\n| --- | --- | --- |\n| AC01 | real | PASS |\n| AC09 | unit | PASS |\n| AC02 | unit | FAIL |\n";
+    let review = state(json!({"phase":"review"}));
+    let p = project(
+        json!({}),
+        &[(STATE, &review), ("evidence/PROJ-1/INDEX.md", index)],
+    );
+    golden("check-ac-trace/evidence", &p, &args("check-ac-trace", &[]));
+}
+
+#[test]
+fn check_ac_trace_reads_a_full_plan() {
+    let plan = "## 0. Slices\n\n| Slice | AC |\n| --- | --- |\n| S1 | AC01 |\n\n## 1. Changes per AC\n\n`src/x.js`\n\n## 2. Tests per AC\n\n| AC | Unit / component | E2E | Visual | Real API |\n| --- | --- | --- | --- | --- |\n| AC01–AC02 | `x.test.js` a \\| b | — | — | — |\n";
+    let p = project(json!({}), &[("docs/tickets/PROJ-1/PROJ-1-plan.md", plan)]);
+    golden("check-ac-trace/plan", &p, &args("check-ac-trace", &[]));
+    p.write("x.test.js", "x");
+    p.write("src/x.js", "x");
+    p.dt(&args("check-ac-trace", &[])).code(0);
+    p.dt(&args("check-scope", &[])).code(0).has("planned 1");
+}
+
+#[test]
+fn check_test_design() {
+    let ac = |over: Value| {
+        let mut a =
+            json!({"id":"AC01","traits":["business-rule"],"layers":["unit"],"cases":["total"]});
+        merge(&mut a, over);
+        a
+    };
+    let two = ac(json!({"id":"AC02","traits":["ui-change"],"layers":["component"]}));
+    let technique = |name: &str, data: Value| {
+        json!([
+            ac(json!({"techniques":[name],"techniqueChecks":{name:data}})),
+            two
+        ])
+    };
+    let e2e = json!({"capabilities":{"e2e":{"enabled":true}}});
+    let cases: Vec<(&str, Value, Value)> = vec![
+        ("valid", json!({"acs":[ac(json!({})), two]}), json!({})),
+        ("missing AC", json!([ac(json!({}))]), json!({})),
+        (
+            "not deliverable",
+            json!([ac(json!({})), two, ac(json!({"id":"AC03"}))]),
+            json!({}),
+        ),
+        (
+            "duplicates",
+            json!([ac(json!({})), ac(json!({}))]),
+            json!({}),
+        ),
+        (
+            "empty",
+            json!([{"id":"X","traits":[],"layers":[],"cases":[]}]),
+            json!({}),
+        ),
+        (
+            "unknown names",
+            json!([
+                ac(
+                    json!({"traits":["user-flow","nope"],"layers":["unit","warp"],"techniques":["magic"]})
+                ),
+                two
+            ]),
+            e2e.clone(),
+        ),
+        (
+            "layer needs capability",
+            json!([
+                ac(json!({"traits":["user-flow"],"layers":["visual","visual"]})),
+                two
+            ]),
+            json!({}),
+        ),
+        (
+            "layer without plan row",
+            json!([ac(json!({"layers":["unit","mocked-e2e"]})), two]),
+            e2e,
+        ),
+        (
+            "techniques without data",
+            json!([
+                ac(
+                    json!({"techniques":["state-transition","decision-table","equivalence-partition","boundary-value"],"techniqueChecks":{}})
+                ),
+                two
+            ]),
+            json!({}),
+        ),
+        (
+            "no technique checks",
+            json!([ac(json!({"techniques":["boundary-value"]})), two]),
+            json!({}),
+        ),
+        (
+            "boundary",
+            technique(
+                "boundary-value",
+                json!([{"variable":"total","points":["99","100","101"]}]),
+            ),
+            json!({}),
+        ),
+        (
+            "boundary without points",
+            technique("boundary-value", json!([{"variable":"x","points":[]}])),
+            json!({}),
+        ),
+        (
+            "partition",
+            technique(
+                "equivalence-partition",
+                json!({"valid":["a"],"invalid":["b"]}),
+            ),
+            json!({}),
+        ),
+        (
+            "decision table",
+            technique(
+                "decision-table",
+                json!({"conditions":["a","b"],"rules":[{"when":{"a":1,"b":2},"outcome":"o"},{"when":{"a":0,"b":2},"outcome":"p"}]}),
+            ),
+            json!({}),
+        ),
+        (
+            "decision table incomplete",
+            technique(
+                "decision-table",
+                json!({"conditions":["a","b"],"rules":[{"when":{"a":1},"outcome":"o"},{"when":{"a":0,"b":1},"outcome":"p"}]}),
+            ),
+            json!({}),
+        ),
+        (
+            "state transition",
+            technique(
+                "state-transition",
+                json!({"valid":[{"from":"A","event":"e","to":"B","outcome":"o"}],"invalid":[{"from":"B","event":"e","outcome":"no"}]}),
+            ),
+            json!({}),
+        ),
+        (
+            "state transition empty",
+            technique("state-transition", json!({"valid":[],"invalid":[]})),
+            json!({}),
+        ),
+    ];
+    for (name, design, config) in cases {
+        let p = project(config, &[(DESIGN, &design.to_string())]);
+        golden(
+            &format!("check-test-design/{name}"),
+            &p,
+            &args("check-test-design", &[]),
+        );
+    }
+    golden(
+        "check-test-design/missing",
+        &project(json!({}), &[]),
+        &args("check-test-design", &[]),
+    );
+}
+
+fn results(root: &str) -> String {
+    json!({"suites":[{
+        "specs":[
+            {"title":"TC-CART-001: shows the server total Đơn hàng","tests":[{"results":[
+                {"status":"failed","duration":100,"errors":[{"message":"old"}]},
+                {"status":"passed","duration":900,"attachments":[
+                    {"name":"step-cart opened","path":format!("{root}/raw/1.png")},
+                    {"name":"screenshot","path":format!("{root}/raw/shot.png")},
+                    {"name":"video","path":format!("{root}/raw/v.webm")},
+                    {"name":"trace","path":format!("{root}/raw/t.zip")},
+                    {"name":"step-total shown","path":format!("{root}/raw/3.png")},
+                    {"name":"stdout","path":format!("{root}/raw/out.txt")},
+                    {"name":"video"}]}]}]},
+            {"title":"unrelated smoke test","tests":[{"results":[{"status":"passed","duration":10}]}]}],
+        "suites":[{"specs":[
+            {"title":"[TC-CART-002] hides the total on error","tests":[{"results":[{"status":"failed","duration":300,"errors":[{"message":"\u{1b}[31mError: total | missing\u{1b}[39m\n  at x"}]}]},{"results":[]}]}]}]
+    }]})
+    .to_string()
+}
+
+#[test]
+fn collect_evidence() {
+    let old = |ac: &str, id: &str| {
+        json!({"ac":ac,"test":id,"title":"old","kind":"e2e","result":"PASS","error":"","files":[]})
+            .to_string()
+    };
+    let map = json!({"TC-CART-001":"AC02","TC-CART-002":"AC02","src/discount.test.js":"AC01","src/gone.test.js":"AC01"}).to_string();
+    let p = project(
+        json!({"evidence":{"media":false,"maxFileMB":5}}),
+        &[
+            (MAP, &map),
+            (
+                ".delivery/proj-1/logs/gate/verify/summary.md",
+                "# Gate verify\n\nGATE GREEN\n",
+            ),
+            (
+                "evidence/PROJ-1/e2e/AC09/tc-old-001/meta.json",
+                &old("AC09", "TC-OLD-001"),
+            ),
+            (
+                "evidence/PROJ-1/e2e/AC01/tc-moved-001/meta.json",
+                &old("AC01", "TC-MOVED-001"),
+            ),
+        ],
+    );
+    for f in ["1.png", "shot.png", "v.webm", "t.zip", "3.png", "out.txt"] {
+        p.write(&format!("raw/{f}"), format!("bytes of {f}"));
+    }
+    p.write("results.json", results(&posix(&p.root)));
+    golden(
+        "collect-evidence/without media",
+        &p,
+        &args("collect-evidence", &["--results", "results.json"]),
+    );
+    p.write(
+        "delivery.config.json",
+        r#"{"evidence":{"media":true,"maxFileMB":0.000001}}"#,
+    );
+    golden(
+        "collect-evidence/media and large files",
+        &p,
+        &args(
+            "collect-evidence",
+            &["--results", "results.json", "--kind", "real"],
+        ),
+    );
+    golden(
+        "collect-evidence/bad kind",
+        &p,
+        &args("collect-evidence", &["--kind", "mocked"]),
+    );
+    golden(
+        "collect-evidence/extra path",
+        &p,
+        &args("collect-evidence", &["--results", "results.json", "b.json"]),
+    );
+}
+
+#[test]
+fn collect_evidence_without_inputs() {
+    let p = project(json!({}), &[]);
+    golden(
+        "collect-evidence/no map",
+        &p,
+        &args("collect-evidence", &[]),
+    );
+    p.write(MAP, r#"{"src/cart.test.js":"AC02"}"#);
+    golden(
+        "collect-evidence/no verify gate",
+        &p,
+        &args("collect-evidence", &[]),
+    );
+}
+
+#[test]
+fn evidence_is_pruned_only_for_acs_gone_from_the_spec() {
+    let meta = |ac: &str| {
+        json!({"ac":ac,"test":"TC-9","title":"Old","kind":"e2e","result":"PASS","files":[]})
+            .to_string()
+    };
+    let removed = SPEC.replace("| Show server total |", "| REMOVED: show server total |");
+    let p = project(json!({}), &[(MAP, "{}"), (SPEC_FILE, &removed)]);
+    for ac in ["AC01", "AC02", "AC01-AC02", "AC99"] {
+        p.write(
+            &format!("evidence/PROJ-1/e2e/{ac}/tc-9/meta.json"),
+            meta(ac),
+        );
+    }
+    p.write("evidence/PROJ-1/meta.json", "{}");
+    p.dt(&args("collect-evidence", &[])).code(0);
+    let kept = |ac: &str| p.exists(&format!("evidence/PROJ-1/e2e/{ac}/tc-9/meta.json"));
+    assert_eq!(
+        ["AC01", "AC02", "AC01-AC02", "AC99"].map(kept),
+        [true, false, true, false]
+    );
+    assert!(p.exists("evidence/PROJ-1/meta.json"));
+
+    let p = project(json!({}), &[(MAP, "{}"), (SPEC_FILE, "")]);
+    p.write("evidence/PROJ-1/e2e/AC99/tc-9/meta.json", meta("AC99"));
+    p.dt(&args("collect-evidence", &[])).code(0);
+    assert!(
+        p.exists("evidence/PROJ-1/e2e/AC99/tc-9/meta.json"),
+        "no readable spec must never prune"
+    );
+}
+
+#[test]
+fn evidence_never_leaves_its_folder() {
+    let p = project(
+        json!({}),
+        &[
+            (MAP, r#"{"TC-CART-001":"../../../../outside"}"#),
+            ("outside/keep", "important"),
+        ],
+    );
+    p.write("results.json", results(&posix(&p.root)));
+    let before = p.snapshot();
+    p.dt(&args("collect-evidence", &["--results", "results.json"]))
+        .code(2);
+    assert_eq!(p.snapshot(), before);
+}
+
+#[test]
+fn check_report() {
+    let blocked = |decision: &str| {
+        state(
+            json!({"blocked":[{"ac":"AC02","summary":"s","since":"2026-01-01","request":"r","recheck":"c","decision":decision,"resumePhase":"verify"}]}),
+        )
+    };
+    let p = project(
+        json!({}),
+        &[(REPORT_FILE, REPORT), (STATE, &blocked("continue"))],
+    );
+    golden("check-report/valid", &p, &args("check-report", &[]));
+    p.write(
+        REPORT_FILE,
+        REPORT.replace("AC02 waits for the totals API.", "Nothing."),
+    );
+    golden("check-report/no request", &p, &args("check-report", &[]));
+    p.write(REPORT_FILE, REPORT.replace("| ✅ |", "| maybe |"));
+    golden("check-report/bad result", &p, &args("check-report", &[]));
+    p.write(STATE, state(json!({})));
+    p.write("delivery.config.json", r#"{"docLimits":{"report":100}}"#);
+    let broken = REPORT
+        .replace("unit 4/4 · e2e 0/0", "unit <n>/<n>")
+        .replace("| ✅ | `evidence/PROJ-1/INDEX.md` |", "| ✅ | — |")
+        .replace("npm test", "")
+        .replace("## 6. Data left on shared environments\n\nNone.\n\n", "")
+        .replace(
+            "All good.",
+            "`<code>` <br> <https://x> <!-- c -->\n```\n<in fence>\n```\n<yyyy-mm-dd>\n\n### Empty",
+        );
+    p.write(REPORT_FILE, broken);
+    golden("check-report/every gap", &p, &args("check-report", &[]));
+    std::fs::remove_file(p.path(REPORT_FILE)).unwrap();
+    golden("check-report/missing", &p, &args("check-report", &[]));
+}
+
+#[test]
+fn spec_decision() {
+    let cases: [(&str, &str, &[&str]); 9] = [
+        (
+            "edit",
+            SPEC,
+            &[
+                "--q",
+                "Q1",
+                "--decision",
+                "round down | floor",
+                "--source",
+                "người dùng G1, 2026-01-02",
+            ],
+        ),
+        (
+            "unknown question",
+            SPEC,
+            &["--q", "Q9", "--decision", "x", "--source", "y"],
+        ),
+        (
+            "no section",
+            "# x",
+            &["--q", "Q1", "--decision", "x", "--source", "y"],
+        ),
+        (
+            "no table",
+            "## 5. Q\n\nnone\n",
+            &["--q", "Q1", "--decision", "x", "--source", "y"],
+        ),
+        (
+            "add",
+            SPEC,
+            &["--add", "| Q2 | AC02 | a | b | c | d | e | no |"],
+        ),
+        ("add short row", SPEC, &["--add", "| Q2 | AC01 | New |"]),
+        ("duplicate", SPEC, &["--add", "| Q1 | AC01 | New |"]),
+        ("not a row", SPEC, &["--add", "not a row"]),
+        ("usage", SPEC, &[]),
+    ];
+    for (name, spec, rest) in cases {
+        let p = project(json!({}), &[(SPEC_FILE, spec)]);
+        golden(
+            &format!("spec-decision/{name}"),
+            &p,
+            &args("spec-decision", rest),
+        );
+    }
+}
+
+#[test]
+fn check_staged() {
+    let guards = json!({"guards":{"generatedPaths":["out/"],"forbiddenTestPatterns":[FOCUS]},"evidence":{"maxFileMB":0.00001}});
+    let p = project(guards, &[]);
+    golden(
+        "check-staged/nothing staged",
+        &p,
+        &args("check-staged", &[]),
+    );
+    let token = format!("token \"{JWT}\"");
+    for (f, text) in [
+        (".env", "SECRET=1"),
+        ("config/.auth/user.json", "{}"),
+        ("certs/key.pem", "x"),
+        ("src/env.ts", "fine"),
+        ("out/file.tmp", "artifact"),
+        ("evidence/PROJ-1/v.webm", "0123456789abcdef"),
+        ("evidence/PROJ-1/ok.webm", "0123456789abcdef"),
+        (".delivery/proj-1/logs/x.md", &token),
+        ("src/Đơn hàng.test.js", FOCUS),
+        ("src/a.js", FOCUS),
+    ] {
+        p.write(f, text);
+    }
+    p.write(
+        STATE,
+        state(json!({"approvedLargeFiles":["evidence/PROJ-1/ok.webm"]})),
+    );
+    p.git(&["add", "-A", "-f"]);
+    golden("check-staged/every guard", &p, &args("check-staged", &[]));
+    golden("check-staged/fix", &p, &args("check-staged", &["--fix"]));
+}
+
+#[test]
+fn default_guards_catch_focused_tests() {
+    let p = project(json!({}), &[]);
+    let focused = ["it", "test", "describe"].map(|f| format!("{f}.{}(\"x\",()=>{{}});", "only"));
+    for text in focused.iter().chain([&format!("{}it('x')", 'x')]) {
+        p.write("src/cart.test.js", text);
+        p.git(&["add", "-A"]);
+        p.dt(&args("check-staged", &[]))
+            .code(1)
+            .has("focused or skipped test in src/cart.test.js");
+    }
+    p.write("src/cart.test.js", "it('works', () => {});\n");
+    p.git(&["add", "-A"]);
+    p.dt(&args("check-staged", &[])).code(0);
+}
+
+#[test]
+fn test_files_follow_the_default_pattern() {
+    let p = project(json!({"guards":{"forbiddenTestPatterns":[FOCUS]}}), &[]);
+    let tests = [
+        "src/a.test.ts",
+        "src/b.spec.jsx",
+        "tests/test_cart.py",
+        "pkg/cart_test.go",
+        "x/y_test.py",
+    ];
+    let others = ["src/a.ts", "src/testing.ts", "docs/test.md"];
+    for f in tests.iter().chain(&others) {
+        p.write(f, FOCUS);
+    }
+    p.git(&["add", "-A"]);
+    let r = p.dt(&args("check-staged", &[]));
+    for f in tests {
+        r.line(&format!("FAIL staged: focused or skipped test in {f}"));
+    }
+    for f in others {
+        r.lacks(f);
+    }
+}
+
+#[test]
+fn test_titles() {
+    let p = project(
+        json!({}),
+        &[
+            ("src/Đơn hàng.test.js", "a"),
+            ("gone.test.js", "it('deleted')"),
+        ],
+    );
+    p.write("src/Đơn hàng.test.js", "describe('cart', () => {\n  it('applies 10%', () => {\n  const x = 1;\n  it.each([1, 2])('rounds %d', () => {\n");
+    p.write("src/cart.js", "it('not a test file')");
+    p.write("tests/test_cart.py", "def test_total():\n");
+    p.write("pkg/cart_test.go", "func TestTotal(t *testing.T) {\n");
+    p.write("e2e/cart.js", "test('flow', () => {})\n");
+    std::fs::remove_file(p.path("gone.test.js")).unwrap();
+    p.git(&["add", "-A"]);
+    golden("test-titles/added", &p, &["test-titles", "--base", "HEAD"]);
+    golden("test-titles/usage", &p, &["test-titles"]);
+}
+
+#[test]
+fn check_ship() {
+    let p = project(json!({}), &[("abc.txt", "old"), ("old.txt", "rename")]);
+    golden(
+        "check-ship/protected",
+        &p,
+        &args("check-ship", &["--branch-only"]),
+    );
+    p.git(&["switch", "-q", "-c", "my-branch"]);
+    golden(
+        "check-ship/branch name",
+        &p,
+        &args("check-ship", &["--branch-only"]),
+    );
+    p.git(&["switch", "-q", "-c", "feat/PROJ-1-demo"]);
+    golden("check-ship/clean", &p, &args("check-ship", &[]));
+    p.write("abc.txt", "edited");
+    p.git(&["mv", "old.txt", "mới tên.txt"]);
+    p.write("thư mục/a b.txt", "new");
+    golden("check-ship/dirty tree", &p, &args("check-ship", &[]));
+    p.write(
+        STATE,
+        state(json!({"acceptedPreexisting":["abc.txt","mới tên.txt","thư mục/",STATE]})),
+    );
+    golden("check-ship/accepted changes", &p, &args("check-ship", &[]));
+    let known = p.commit("retro note");
+    p.commit("PROJ-1: giá");
+    p.commit("PROJ-10: different");
+    p.commit("Merge branch x");
+    p.commit("PROJ-1-extra");
+    p.write(STATE, state(json!({"commits":[{"sha":known}]})));
+    golden("check-ship/foreign commits", &p, &args("check-ship", &[]));
+    p.write(STATE, state(json!({"commits":[{"sha":"deadbeef"}]})));
+    golden("check-ship/stale commit", &p, &args("check-ship", &[]));
+    p.git(&["switch", "-q", "--detach"]);
+    golden(
+        "check-ship/detached",
+        &p,
+        &args("check-ship", &["--branch-only"]),
+    );
+}
+
+/// Phases 6 and 7 with `one-commit`: record the commit, then amend the state and the retro note into it.
+#[test]
+fn an_amended_ticket_commit_is_still_the_tickets() {
+    let p = project(json!({}), &[("a.txt", "a")]);
+    p.git(&["switch", "-q", "-c", "feat/PROJ-1-demo"]);
+    p.write("a.txt", "b");
+    let old = p.commit("PROJ-1: add a");
+    let date = p.git(&["log", "-1", "--format=%aI"]);
+    let record = |date: &str| state(json!({"phase":"done","commits":[{"sha":old,"date":date}]}));
+    p.write(STATE, record(&date));
+    p.write("retro.md", "note");
+    p.git(&["add", "-A"]);
+    p.git(&["commit", "-q", "--amend", "--no-edit"]);
+    let new = p.git(&["rev-parse", "HEAD"]);
+    assert_ne!(old, new);
+    p.dt(&args("check-ship", &[]))
+        .code(0)
+        .line("SHIP OK")
+        .lacks("WARN tree");
+    p.dt(&args("start-run", &[]))
+        .line(&format!("COMMIT MOVED {old} -> {new}"))
+        .lacks("COMMITS STALE");
+
+    // A day alone, or two commits with that author date, identify nothing.
+    p.write(STATE, record("2026-01-01"));
+    p.dt(&args("check-ship", &[])).code(1).has("not on HEAD");
+    p.write(STATE, record(&date));
+    p.commit("PROJ-1: second");
+    p.dt(&args("check-ship", &[])).code(1).has("not on HEAD");
+}
+
+#[test]
+fn check_ship_matches_complete_keys() {
+    for key in ["PROJ-1", "#45", "login-form", "a.b"] {
+        let p = Project::new(
+            json!({"git":{"commitFormat":"[<KEY>] <type>: <description>"}}),
+            &[("a", "a")],
+        );
+        let dir = format!(".delivery/{}/state.json", key.to_lowercase());
+        p.write(&dir, state(json!({"key":key,"branch":"feat/x"})));
+        p.commit("state");
+        p.git(&["switch", "-q", "-c", "feat/x"]);
+        for subject in [
+            format!("[{key}] fix: a"),
+            format!("{key}0: another"),
+            format!("x{key}: another"),
+            format!("{key}-extra"),
+        ] {
+            p.commit(&subject);
+        }
+        let r = p.dt(&["check-ship", "--key", key]);
+        r.has(&format!("{key}0: another"))
+            .has(&format!("x{key}: another"))
+            .has(&format!("{key}-extra"));
+        r.lacks(&format!("[{key}] fix: a"));
+    }
+}
+
+fn gate_config() -> Value {
+    json!({
+        "commands":{"lintFiles":"echo lint {files}","lint":"echo lint-all","typecheck":"echo tsc","testFiles":"echo tests {files}","e2eSpecs":"echo pw {specs}","e2eExclude":"--grep-invert \"{pattern}\""},
+        "capabilities":{"e2e":{"enabled":true},"i18n":{"enabled":true,"check":"echo i18n {key} {files}"},"a11y":{"enabled":false,"check":"exit 9"}},
+        "projectScripts":[{"name":"format","command":"echo fmt {files}","phase":"code","required":true},{"name":"audit all","command":"echo audit","phase":"verify","required":true},{"name":"seed","command":"exit 9","phase":"code","required":false}]
+    })
+}
+fn gate_log(label: &str, step: &str) -> String {
+    std::fs::read_to_string(
+        std::env::temp_dir().join(format!("delivering-tickets/proj-1/{label}/{step}.log")),
+    )
+    .unwrap()
+    .replace('\r', "")
+}
+
+#[test]
+fn slice_gate_for_a_slice() {
+    let p = project(gate_config(), &[]);
+    p.write(
+        STATE,
+        state(json!({"acceptedRedTests":[{"id":"TC-A-009"}]})),
+    );
+    p.write("src/discount.js", "edited");
+    let files = format!("src/discount.js,{SPEC_FILE},missing.js");
+    golden(
+        "slice-gate/slice",
+        &p,
+        &args(
+            "slice-gate",
+            &[
+                "--label",
+                "it-slice",
+                "--files",
+                &files,
+                "--specs",
+                "e2e/a.spec.ts",
+            ],
+        ),
+    );
+    let q = if cfg!(windows) { "\"" } else { "'" };
+    for (step, command) in [
+        ("lint", format!("echo lint {q}src/discount.js{q}")),
+        ("tests", format!("echo tests {q}src/discount.test.js{q}")),
+        (
+            "e2e",
+            format!("echo pw {q}e2e/a.spec.ts{q} --grep-invert \"TC-A-009\""),
+        ),
+        (
+            "cap_i18n",
+            format!("echo i18n PROJ-1 {q}src/discount.js{q}"),
+        ),
+        ("script_format", format!("echo fmt {q}src/discount.js{q}")),
+    ] {
+        let log = gate_log("it-slice", step);
+        assert!(log.starts_with(&format!("$ {command}\n")), "{step}: {log}");
+    }
+}
+
+#[test]
+fn slice_gate_widens_for_verify_and_final() {
+    let mut config = gate_config();
+    let p = project(config.clone(), &[]);
+    golden(
+        "slice-gate/final",
+        &p,
+        &args("slice-gate", &["--label", "final", "--trace-no-real"]),
+    );
+    assert!(gate_log("final", "lint").starts_with("$ echo lint-all\n"));
+    config["capabilities"]["related-tests"] = json!({"enabled":true,"tool":"echo related {files}"});
+    config["capabilities"]["scoped-typecheck"] =
+        json!({"enabled":true,"tool":"echo scoped {files}"});
+    let p = project(config, &[]);
+    golden(
+        "slice-gate/verify",
+        &p,
+        &args(
+            "slice-gate",
+            &["--label", "verify", "--files", "src/discount.js", "--trace"],
+        ),
+    );
+    assert!(gate_log("verify", "tests").starts_with("$ echo related "));
+    assert!(gate_log("verify", "typecheck").starts_with("$ echo scoped "));
+}
+
+#[test]
+fn slice_gate_picks_the_test_of_each_file() {
+    let p = project(json!({"commands":{"testFiles":"echo {files}"}}), &[]);
+    for f in [
+        "src/a.ts",
+        "src/b.ts",
+        "app/cart.py",
+        "pkg/c.go",
+        "lib/d.ts",
+        "src/b.spec.ts",
+        "src/a.test.ts",
+        "tests/test_cart.py",
+        "pkg/c_test.go",
+        "lib/__tests__/d.ts",
+    ] {
+        p.write(f, "x");
+    }
+    p.dt(&args(
+        "slice-gate",
+        &[
+            "--label",
+            "it-pick",
+            "--files",
+            "src/a.ts,src/b.ts,app/cart.py,pkg/c.go,lib/d.ts,src/cart.test.js,src/gone.test.ts",
+        ],
+    ));
+    let log = gate_log("it-pick", "tests");
+    let q = if cfg!(windows) { '"' } else { '\'' };
+    let want = [
+        "lib/__tests__/d.ts",
+        "pkg/c_test.go",
+        "src/a.test.ts",
+        "src/b.spec.ts",
+        "src/cart.test.js",
+        "tests/test_cart.py",
+    ]
+    .map(|f| format!("{q}{f}{q}"))
+    .join(" ");
+    assert!(log.starts_with(&format!("$ echo {want}\n")), "{log}");
+}
+
+#[test]
+fn slice_gate_without_commands_and_with_a_red_test() {
+    let p = project(json!({}), &[]);
+    p.write("src/discount.js", "edited");
+    golden(
+        "slice-gate/nothing configured",
+        &p,
+        &args(
+            "slice-gate",
+            &["--label", "it-none", "--files", "src/discount.js"],
+        ),
+    );
+    golden("slice-gate/usage", &p, &args("slice-gate", &[]));
+    p.write(
+        "delivery.config.json",
+        r#"{"commands":{"testFiles":"echo fine&& echo Error: boom&& echo Expected 1&& exit 1"}}"#,
+    );
+    golden(
+        "slice-gate/red",
+        &p,
+        &args(
+            "slice-gate",
+            &["--label", "it-red", "--files", "src/discount.js"],
+        ),
+    );
+    p.write("src/stray.js", "x");
+    golden(
+        "slice-gate/red scope",
+        &p,
+        &args(
+            "slice-gate",
+            &["--label", "it-scope", "--files", "README.md"],
+        ),
+    );
+}
+
+#[test]
+fn slice_gate_stops_a_command_at_its_time_limit() {
+    let wait = if cfg!(windows) {
+        "ping -n 6 127.0.0.1 >nul"
+    } else {
+        "exec sleep 5"
+    };
+    let p = project(
+        json!({"commands":{"lintFiles":wait},"gate":{"timeoutMs":300}}),
+        &[],
+    );
+    p.dt(&args(
+        "slice-gate",
+        &["--label", "it-slow", "--files", "src/discount.js"],
+    ))
+    .code(1)
+    .has("RED   lint");
+    assert!(gate_log("it-slow", "lint").ends_with("Command timed out"));
+}

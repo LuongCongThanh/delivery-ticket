@@ -4,8 +4,33 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 
 ## Unreleased
 
+### Changed: Rust only, no Node.js
+
+- Every command, hook, capability and installer is now part of one executable, `dt`. All `.mjs` files and `package.json` are gone; the skill needs Git and `curl` only. There is no compatibility period (ADR 0007).
+- **Projects set up earlier:** replace `node {skill}/…/<name>.mjs` in `delivery.config.json` by `{dt} <name>` (`start-run` and `onboard --verify` list each one), and run `install-hooks --upgrade --write` to move from the copied Node.js hooks to `dt`. Ticket state and other config fields stay as they are.
+- Project hooks run a pinned `dt` through `dt.sh` and `dt.lock`, offline after `sh .delivery/hooks/dt.sh setup` (ADR 0008). `install-hooks --upgrade` moves the pin.
+- Companions are installed by Git; a collection managed by `npx skills` stays with npx, and `install --npx` chooses it for a fresh install (ADR 0009).
+- `install.sh` and `install.ps1` download `dt` for this machine and verify its checksum, or build it with cargo when there is no release.
+- CI runs the Rust checks on three systems; a `v*` tag builds and publishes the six release binaries.
+
+### Changed: shorter instructions
+
+- `SKILL.md`: the phase table keeps phase and output; `dt` prints the file to read, and the phase file names its companion skills. The language rule lives in `reference/rules.md` only.
+- `reference/capabilities.md`: one table (phases, command, when off). Detection lives in each `CAPABILITY.md`; the source-skill column is in `docs/DESIGN.md`.
+- `phases/1-spec.md`: the default answers have their own section. The list of user-owned state fields lives in `reference/sub-agent.md`.
+
+### Fixed
+
+- **Shipping with `one-commit`:** `check-ship`, `start-run` and `check-ac-trace` follow a ticket commit through an amend or rebase by its author date (`state.commits[].date`, now the full `%aI` date), so phase 7 no longer ends in `SHIP RED`; `start-run` prints `COMMIT MOVED`. The pushed commit now holds `phase: done`. Entries with only a day behave as before.
+- **`save-snapshot`:** a changed text goes to `<name>-<version>.md` and the old snapshot stays, so respec can compare them. Without `--version`, a changed text gets its hash as version instead of keeping the old number.
+- Work added at G2 goes back through `review`; a blocker is stored after the user decides, not before.
+- One rule each, where files disagreed: the source check (every content change → respec), a red test outside the ticket (prove, then ask), the `google-docs` kind (was also `gdocs`), and document paths (the config's `paths` win).
+- File names with accents or other non-ASCII characters are read correctly by the scope, trace, staged and test-title checks and by the `pre-commit` hook.
+- `collect-evidence --results a.json b.json` is an error; the second file used to be ignored. Repeat the flag per file.
+
 ### Added
 
+- `config/defaults.json`: the config defaults.
 - `README.md`: global install, update and uninstall for Claude Code, Codex and Copilot.
 - `install.sh` (macOS, Linux, Git Bash) and `install.ps1` (Windows): one-command install, global or `--project` / `-Project`; rerunning updates the clone.
 - `scripts/install.mjs --project [--dir <root>]`: links under the project and installs missing companions there (no `-g`); notes skill folders that are not git-ignored.
@@ -32,6 +57,10 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - `templates/agent-block.md` uses `{placeholders}` filled by `onboard.mjs --write-blocks`.
 
 ### Fixed
+
+- Shipping checks match whole ticket keys and retain Git filenames with spaces, Unicode and renames.
+- State writers reject concurrent changes. Ordinary resume requires resolving outstanding wait blockers.
+- Startup lists shared rules once. Lite delegation follows the phase table. CLI tests isolate agent detection from the host session.
 
 - `check-report.mjs`: the header's `Results` row was never found (blank column titles), and a section 7 code block holding only its language tag passed.
 - `api.mjs` (real-api): a role's own token source now wins over the default `auth.tokenEnv`.

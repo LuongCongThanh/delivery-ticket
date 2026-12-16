@@ -30,25 +30,25 @@ On when the project has a shared environment the user may test against, with acc
 ## Steps it adds
 
 - **Plan, test data** (plan section 3; lite: spec section 6): per AC branch tested on real data, the state it needs and how to get it:
-  - `exists`: already there; confirm with `api.mjs get` that **every field the screen shows has a value** (`--fields`).
+  - `exists`: already there; confirm with `<dt> api get` that **every field the screen shows has a value** (`--fields`).
   - `seed`: this project can create it through the real API or UI; list each write. Proven only when the create path carries every field the AC shows (contract request body, import template).
   - `external`: needs another team (a state the project cannot create, a defect, a failing dependency). Draft the request now (`templates/external-request.md`).
   - One-shot data (a record a test consumes) names the test that consumes it.
-- **Plan, write list:** every permanent write on the shared environment, as the exact label passed to `api.mjs --approved`, with account and target record. Approved once at G1 into `state.approvedMutations`.
-- **Plan, schedule:** `.delivery/<key>/real-api-schedule.json`, one item per real-API test: `{ "id", "needs": [], "consumes": [], "dependsOn": [], "mutates": bool, "retries": 0 }`. `check-schedule.mjs --key <KEY>` must be green before G1; its order is the run order in test-real.
+- **Plan, write list:** every permanent write on the shared environment, as the exact label passed to `<dt> api req … --approved`, with account and target record. Approved once at G1 into `state.approvedMutations`.
+- **Plan, schedule:** `.delivery/<key>/real-api-schedule.json`, one item per real-API test: `{ "id", "needs": [], "consumes": [], "dependsOn": [], "mutates": bool, "retries": 0 }`. `<dt> check-schedule --key <KEY>` must be green before G1; its order is the run order in test-real.
 - **test-real:** `PHASE.md`.
 - **Report section 6** lists every record created or changed on the environment (`state.devRecords`).
 
 ## Rules
 
-- A write not in `state.approvedMutations` is never made, whatever runs it (script, spec, UI). A new write found during test-real → ask the user; on approval add its label with `set-state.mjs --push approvedMutations=…`.
-- Other people use the same environment: re-check a record with `api.mjs get` right before a write that depends on it.
+- A write not in `state.approvedMutations` is never made, whatever runs it (script, spec, UI). A new write found during test-real → ask the user; on approval add its label with `<dt> set-state --push approvedMutations=…`.
+- Other people use the same environment: re-check a record with `<dt> api get` right before a write that depends on it.
 - Use distinctive values (odd decimals, a ticket suffix in free-text fields where validation allows) so seeded records are found again and never match someone else's.
 - One page navigation per test where the app keeps its session in memory; check the rest through the API.
-- Tokens, cookies and storage-state files are never committed, printed or copied into the state, logs or evidence (`check-staged.mjs` blocks them).
+- Tokens, cookies and storage-state files are never committed, printed or copied into the state, logs or evidence (`check-staged` blocks them).
 
-## Scripts
+## Commands
 
-- `scripts/api.mjs get <path> [--role r] [--fields a,b.c] [--max n]`: reads; JSON trimmed to the fields asked, long signed URLs and token-like values redacted.
-- `scripts/api.mjs req <METHOD> <path> ['<json>'] --key <KEY> --approved "<label>" [--role r]`: refused unless the label is in `state.approvedMutations`; logged to `.delivery/<key>/logs/real-api-writes.jsonl`.
-- `scripts/check-schedule.mjs --key <KEY>`: unique ids, no cycle, `retries: 0` on writes, one consumer per one-shot resource, every reader ordered before its consumer. Prints `SCHEDULE OK: <order>` or `SCHEDULE RED`.
+- `<dt> api get <path> [--role r] [--fields a,b.c] [--max n]`: reads; JSON trimmed to the fields asked, long signed URLs and token-like values redacted.
+- `<dt> api req <METHOD> <path> ['<json>'] --key <KEY> --approved "<label>" [--role r]`: refused unless the label is in `state.approvedMutations`; logged to `.delivery/<key>/logs/real-api-writes.jsonl`.
+- `<dt> check-schedule --key <KEY>`: unique ids, no cycle, `retries: 0` on writes, one consumer per one-shot resource, every reader ordered before its consumer. Prints `SCHEDULE OK: <order>` or `SCHEDULE RED`.

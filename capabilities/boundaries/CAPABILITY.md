@@ -14,12 +14,12 @@ Project tool → its command only:
 "boundaries": { "enabled": true, "check": "npx depcruise src --config .dependency-cruiser.js" }
 ```
 
-No tool, rules written in the docs → the skill's script with rules translated from the docs (onboarding shows them at approval):
+No tool, rules written in the docs → the skill's command with rules translated from the docs (onboarding shows them at approval):
 
 ```json
 "boundaries": {
   "enabled": true,
-  "check": "node {skill}/capabilities/boundaries/scripts/check-boundaries.mjs {files}",
+  "check": "{dt} check-boundaries {files}",
   "rules": [
     { "name": "feature isolation", "from": "^src/features/(?<f>[^/]+)/", "forbid": ["^@features/(?!$<f>/)", "^src/features/(?!$<f>/)"] },
     { "name": "shared never imports a feature", "from": "^src/shared/", "forbid": ["^@features/", "^src/features/"] },
@@ -37,6 +37,6 @@ No tool, rules written in the docs → the skill's script with rules translated 
 - **Plan:** a planned file that must cross a boundary (a shared component two features need) → move the code to the shared place in the plan, never import across.
 - **Code / verify / review:** the check is green on the ticket's files. A red that the plan cannot avoid → spec question; never add an `except` to make a ticket green without the user's approval.
 
-## Script
+## Command
 
-`scripts/check-boundaries.mjs [<file> ...] [--since <ref>]`: JS / TS / Vue / Svelte (`import`, `export … from`, `require`, `import()`) and Python (`import`, `from … import`), comments ignored. No files → every file changed since the base branch. Prints `FAIL boundaries: <file>:<line>: <rule>: must not import <x>`, then `BOUNDARIES OK` or `BOUNDARIES RED`.
+`<dt> check-boundaries [--since <ref>] [<file> ...]`: JS / TS / Vue / Svelte (`import`, `export … from`, `require`, `import()`) and Python (`import`, `from … import`), comments ignored. No files → every file changed since the base branch. Prints `FAIL boundaries: <file>:<line>: <rule>: must not import <x>`, then `BOUNDARIES OK` or `BOUNDARIES RED`.

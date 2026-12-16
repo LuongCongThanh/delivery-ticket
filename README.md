@@ -4,20 +4,20 @@ Skill đưa một ticket (Jira, GitHub issue hoặc file markdown) đi hết vò
 
 ## Yêu cầu
 
-- Node.js ≥ 18.17 (các script không cần cài dependency).
-- Git.
+- Git và `curl` (có sẵn trên Windows 10 trở lên, macOS và hầu hết bản Linux).
 - Ít nhất một agent có trên `PATH`: `claude`, `codex` hoặc `copilot`.
-- `npx` (đi kèm Node) để cài bộ companion skill `mattpocock/skills`.
+
+Không cần Node.js. Mọi lệnh của skill nằm trong một file thực thi là `dt`; installer tải bản dành cho máy bạn từ GitHub Releases và kiểm tra SHA-256 trước khi dùng. Nếu không tải được bản phát hành, installer tự build `dt` từ mã nguồn khi máy có [Rust](https://rustup.rs).
 
 ## Cài nhanh bằng một lệnh
 
-Lệnh này clone skill (lần sau chạy lại thì nó cập nhật), tạo link cho Claude Code và cài companion skill. Chạy xong, khởi động lại phiên agent.
+Lệnh này clone skill (lần sau chạy lại thì nó cập nhật), tải `dt`, tạo link cho Claude Code và cài companion skill. Chạy xong, khởi động lại phiên agent.
 
 | Phạm vi | Global (mọi project trên máy) | Chỉ project hiện tại (chạy ở thư mục gốc project) |
 | --- | --- | --- |
 | Skill nằm ở | `~/.agents/skills/delivering-tickets` | `<project>/.agents/skills/delivering-tickets` |
 | Link cho Claude Code | `~/.claude/skills/delivering-tickets` | `<project>/.claude/skills/delivering-tickets` |
-| Companion skill | cài global (`npx skills add … -g`) | dùng bản global nếu đã có, nếu chưa thì cài vào project |
+| Companion skill | clone vào `~/.agents/companions/`, link cho từng agent | dùng bản global nếu đã có, nếu chưa thì cài vào project |
 
 ### macOS / Linux (hoặc Git Bash trên Windows)
 
@@ -41,7 +41,7 @@ irm https://raw.githubusercontent.com/LuongCongThanh/delivery-ticket/main/instal
 
 ### Khi repo còn private
 
-`raw.githubusercontent.com` chỉ hoạt động với repo public. Với repo private, tải script qua [GitHub CLI](https://cli.github.com/) đã đăng nhập (`gh auth login`, rồi `gh auth setup-git` để `git clone` dùng cùng tài khoản):
+`raw.githubusercontent.com` chỉ hoạt động với repo public. Khi `curl` không tải được `dt`, installer thử lại bằng `gh`. Với repo private, tải script qua [GitHub CLI](https://cli.github.com/) đã đăng nhập (`gh auth login`, rồi `gh auth setup-git` để `git clone` dùng cùng tài khoản):
 
 ```bash
 # macOS / Linux: global, thêm "-s -- --project" sau bash để cài cho project
@@ -62,9 +62,10 @@ gh api repos/LuongCongThanh/delivery-ticket/contents/install.ps1 -H "Accept: app
 | --- | --- | --- |
 | `--project` | `-Project` (hoặc `$env:DT_SCOPE='project'` khi dùng `\| iex`) | chỉ cài cho project |
 | `--dir <path>` | `-Dir <path>` | project ở thư mục khác thư mục hiện tại |
-| `--dry-run` | `-DryRun` | chỉ clone/cập nhật và in kế hoạch, chưa link, chưa cài |
+| `--dry-run` | `-DryRun` | chỉ clone/cập nhật skill, lấy `dt` và in kế hoạch, chưa link, chưa cài |
 | `DT_REF=<branch>` | `$env:DT_REF='<branch>'` | cài từ branch hoặc tag khác `main` |
 | `DT_REPO=<url>` | `$env:DT_REPO='<url>'` | cài từ fork hoặc mirror |
+| `DT_RELEASE_BASE=<url>` | `$env:DT_RELEASE_BASE='<url>'` | tải `dt` từ mirror (`<url>/v<version>/<file>`) |
 
 Khi cài cho project, `.agents/skills/delivering-tickets` là một bản git clone riêng, và `.claude/skills/delivering-tickets` là link. Nếu chưa có trong `.gitignore`, installer sẽ in dòng `NOTE`. Thường nên ignore cả hai đường dẫn này. Chỉ commit chúng khi bạn chủ động muốn vendor skill vào repo.
 
@@ -92,43 +93,47 @@ cd "$HOME\.agents\skills\delivering-tickets"
 
 Tên thư mục phải là `delivering-tickets` (trùng `name` trong `SKILL.md`).
 
-### 2. Kiểm tra
+### 2. Lấy `dt`
+
+Tải từ trang [Releases](https://github.com/LuongCongThanh/delivery-ticket/releases) file của máy bạn (`dt-<windows|linux|macos>-<x64|arm64>`, Windows có thêm `.exe`) cùng `SHA256SUMS`. Đối chiếu checksum, rồi đặt cả hai vào thư mục `bin/` của skill, đổi tên file thực thi thành `dt` (`dt.exe` trên Windows) và `chmod +x` trên macOS / Linux. Hoặc [build từ mã nguồn](rust/README.md#check-a-change).
+
+### 3. Kiểm tra
 
 ```bash
-node scripts/install.mjs --check
+bin/dt install --check        # PowerShell: .\bin\dt.exe install --check
 ```
 
-Script tìm các agent trên `PATH` rồi in từng dòng:
+Lệnh này tìm các agent trên `PATH` rồi in từng dòng:
 
 | Dòng | Nghĩa |
 | --- | --- |
 | `SKILL OK <agent>` | agent đã thấy skill |
-| `SKILL MISSING <agent>` | thiếu link, bước 3 sẽ tạo |
+| `SKILL MISSING <agent>` | thiếu link, bước 4 sẽ tạo |
 | `SKILL CONFLICT <agent>` | đã có thư mục cùng tên nhưng không phải skill này: dời nó đi rồi chạy lại |
-| `COMPANION MISSING …` | thiếu companion skill, bước 3 sẽ cài |
-| `DUPLICATE <agent>` | bộ `mattpocock/skills` được cài cả dạng plugin lẫn `npx skills`: bạn tự gỡ bản plugin |
+| `COMPANION MISSING …` | thiếu companion skill, bước 4 sẽ cài |
+| `DUPLICATE <agent>` | bộ `mattpocock/skills` được cài hai lần (dạng plugin và dạng thư mục skill): bạn tự gỡ bản plugin |
+| `AMBIGUOUS …` | cả Git lẫn `npx skills` đang quản lý bộ này: gỡ một bên rồi chạy lại |
 
 Exit code 1 khi còn thứ gì thiếu.
 
-### 3. Xem kế hoạch rồi áp dụng
+### 4. Xem kế hoạch rồi áp dụng
 
 ```bash
-node scripts/install.mjs           # chỉ in: sẽ link gì, sẽ chạy lệnh gì
-node scripts/install.mjs --apply   # làm thật
+bin/dt install           # chỉ in: sẽ link gì, sẽ chạy lệnh gì
+bin/dt install --apply   # làm thật
 ```
 
 `--apply` làm hai việc:
 
 - Với Claude Code: tạo link `~/.claude/skills/delivering-tickets` → thư mục clone (trên Windows là junction, không cần quyền admin).
-- Cài hoặc cập nhật companion skill: `npx -y skills add mattpocock/skills -g -a <agent> -y` cho agent còn thiếu, `npx -y skills update` khi đã có.
+- Cài hoặc cập nhật companion skill bằng Git: clone `mattpocock/skills` vào `~/.agents/companions/` rồi link các skill cần dùng. Nếu bạn đã cài bộ này bằng `npx skills`, lệnh giữ nguyên cách đó và cập nhật bằng npx. Muốn cài mới bằng npx (cần Node.js): thêm `--npx`.
 
 Khởi động lại phiên agent sau khi cài, vì agent nạp skill lúc bắt đầu phiên.
 
-### 4. Xác nhận
+### 5. Xác nhận
 
 ```bash
-node scripts/install.mjs --check   # mọi dòng là OK
-npm test                           # test của chính skill
+bin/dt install --check   # mọi dòng là OK
 ```
 
 ## Dùng trong một project
@@ -145,16 +150,29 @@ Hoặc nói tự nhiên: "làm ticket PROJ-260", "làm tiếp #45".
 
 Lần đầu trong một project (chưa có `delivery.config.json`), skill chạy onboarding ([reference/onboarding.md](reference/onboarding.md)): quét project, đề xuất bảng cấu hình, và chỉ ghi file sau khi bạn duyệt. Muốn onboarding lại: thêm `--onboard`.
 
-Các script onboarding có thể chạy tay từ thư mục gốc project (`<skill>` = đường dẫn tới skill, ví dụ `~/.agents/skills/delivering-tickets`):
+Các lệnh onboarding có thể chạy tay từ thư mục gốc project (`<skill>` = đường dẫn tới skill, ví dụ `~/.agents/skills/delivering-tickets`):
 
 ```bash
-node <skill>/scripts/onboard.mjs --scan > .delivery/onboarding-scan.json
-node <skill>/scripts/install-hooks.mjs --guards commit-msg,pre-commit,pre-push --agent-hooks claude   # in kế hoạch
-node <skill>/scripts/install-hooks.mjs --guards commit-msg,pre-commit,pre-push --agent-hooks claude --write
-node <skill>/scripts/onboard.mjs --verify
+<skill>/bin/dt onboard --scan > .delivery/onboarding-scan.json
+<skill>/bin/dt install-hooks --guards commit-msg,pre-commit,pre-push --agent-hooks claude   # in kế hoạch
+<skill>/bin/dt install-hooks --guards commit-msg,pre-commit,pre-push --agent-hooks claude --write
+<skill>/bin/dt onboard --verify
 ```
 
-Git hook được copy vào project (mặc định `.delivery/hooks/`) và từ đó thuộc về project; chi tiết ở [hook-templates/HOOKS.md](hook-templates/HOOKS.md).
+Git hook chạy qua `.delivery/hooks/dt.sh` với đúng phiên bản `dt` ghi trong `.delivery/hooks/dt.lock`. Commit cả thư mục này. Mỗi người clone project chạy một lần lệnh dưới đây, không cần cài skill hay agent:
+
+```bash
+sh .delivery/hooks/dt.sh setup
+```
+
+Chi tiết ở [hook-templates/HOOKS.md](hook-templates/HOOKS.md).
+
+### Project đã cấu hình với bản Node.js cũ
+
+Ticket đang làm dở, `state.json` và `delivery.config.json` dùng tiếp được. Cần đổi hai thứ:
+
+1. **Lệnh trong `delivery.config.json`**: `node {skill}/…/<tên>.mjs …` thành `{dt} <tên> …`. `start-run` và `<skill>/bin/dt onboard --verify` in từng dòng phải đổi kèm lệnh thay thế.
+2. **Hook**: hook `.mjs` cũ trong project vẫn chạy nếu máy có Node.js. Chuyển sang `dt` bằng `<skill>/bin/dt install-hooks --upgrade --write`, rồi xoá các file cũ được nêu ở dòng `NOTE` và commit. Nếu project từng sửa tay hook cũ, chuyển phần sửa đó vào config trước khi xoá.
 
 ## Cập nhật
 
@@ -162,12 +180,12 @@ Cách nhanh nhất là chạy lại đúng lệnh cài một dòng. Hoặc làm 
 
 ```bash
 cd ~/.agents/skills/delivering-tickets
-git pull
-node scripts/install.mjs --companions          # xem companion có gì mới
-node scripts/install.mjs --companions --apply  # cập nhật companion
+git pull                                 # rồi lấy dt của phiên bản mới như bước 2 ở trên
+bin/dt install --companions              # xem companion có gì mới
+bin/dt install --companions --apply      # cập nhật companion
 ```
 
-Link của Claude Code trỏ vào thư mục clone nên `git pull` là đủ cho skill; không cần link lại.
+Link của Claude Code trỏ vào thư mục clone nên không cần link lại. Nếu `dt` cũ hơn skill, `start-run` dừng và nhắc cài lại. Hook của từng project giữ phiên bản đã ghi cho tới khi bạn chạy `install-hooks --upgrade --write` trong project đó.
 
 ## Gỡ cài đặt
 
@@ -187,11 +205,13 @@ Remove-Item -Recurse -Force "$HOME\.agents\skills\delivering-tickets"
 
 Nếu đã cài cho một project, xoá `<project>/.claude/skills/delivering-tickets` (link) và `<project>/.agents/skills/delivering-tickets` theo cách tương tự.
 
-Companion skill cài bằng `npx skills` thì gỡ bằng `npx skills remove`. File trong project (`delivery.config.json`, `.delivery/`, hook đã copy) giữ nguyên; xoá tay nếu không dùng nữa.
+Companion skill cài bằng Git: xoá các link trỏ vào `~/.agents/companions/` trong `~/.claude/skills/` và `~/.agents/skills/`, rồi xoá thư mục đó. Cài bằng `npx skills` thì gỡ bằng `npx skills remove`. Cache của hook nằm ở `~/.cache/delivering-tickets/`. File trong project (`delivery.config.json`, `.delivery/`, hook đã copy) giữ nguyên; xoá tay nếu không dùng nữa.
 
 ## Gặp sự cố
 
 - **`AGENTS on this machine: none found on PATH`**: chưa có `claude`, `codex` hay `copilot` trên `PATH`. Cài agent hoặc thêm vào `PATH`, rồi chạy lại.
 - **Agent không thấy skill**: chạy `--check`; nếu đã `OK` thì khởi động lại phiên agent.
 - **`SKILL CONFLICT`**: `~/.claude/skills/delivering-tickets` hoặc `~/.agents/skills/delivering-tickets` đã có thứ khác. Đổi tên nó rồi chạy lại `--apply`.
-- **Thử cài vào một home khác** (không đụng máy thật): đặt biến môi trường `DT_HOME=<thư mục>` trước khi chạy `install.mjs`.
+- **Thử cài vào một home khác** (không đụng máy thật): đặt biến môi trường `DT_HOME=<thư mục>` trước khi chạy installer hoặc `dt install`.
+- **`cannot download release …`**: chưa có bản phát hành cho phiên bản này, mất mạng, hoặc repo private mà `gh` chưa đăng nhập. Cài [Rust](https://rustup.rs) để installer tự build.
+- **`dt … is not set up on this machine`** khi commit: chạy `sh .delivery/hooks/dt.sh setup`.

@@ -14,7 +14,7 @@ The index of optional modules (ADR 0001). Onboarding detects each one, proposes 
 | `api-contract` | spec, source check, code | `check-contract` (OpenAPI 3 / Swagger 2, JSON) | contract not tracked |
 | `doc-source:<kind>` | spec, source check | `save-snapshot` (reading is the agent's MCP tool) | ticket body only; linked documents asked as files |
 | `design-assets` | spec, code, verify, review | `sample-px`, `match-icon` | no mockup comparison |
-| `e2e` | plan, code, verify, review | none; `capabilities/e2e/templates/evidence.helpers.ts` to copy into the project (Playwright `markAc` / `attachStep`) | unit / component tests only |
+| `e2e` | plan, code, verify, review | none; `capabilities/e2e/templates/evidence.helpers.ts` to copy into the project (Playwright `markAc` / `attachStep`) | no browser evidence: unit / component tests, plus the API specs of `commands.e2eSpecs` when the project has them |
 | `a11y` | plan, code, verify, review | none | no accessibility check |
 | `visual` | plan, code, ship | none | no baselines |
 | `evidence-media` | verify, ship | none | text-only evidence: `INDEX.md` + logs |

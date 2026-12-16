@@ -17,12 +17,13 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 
 - **`slice-gate --specs`** runs `commands.e2eSpecs` whenever it is set; capability `e2e` governs browser evidence only. A project that set the command with the capability off now runs those specs. Without the command the gate prints `SKIP e2e`.
 - **`slice-gate`** is red when a test file in `--files` was never in the project, or cannot run because `commands.testFiles` is missing. A test the ticket deleted is not a problem.
-- **`collect-evidence`** reads Vitest and Jest JSON next to Playwright JSON, and a test id may be followed by a space or `(`.
+- **`collect-evidence`** reads Vitest and Jest JSON next to Playwright JSON, and a test id may be followed by a space or `(`. A test file that fails to load, or in `beforeAll`, turns its tests to FAIL instead of leaving the PASS of an earlier run.
 - **`check-ship`, `start-run`, `check-ac-trace`:** a slug key such as `107-shared-store` is also found by the id it starts with (`git.keyPattern`): `(#107)`, `(107)`, `[107]`, `107:`.
 - **`start-run`** prints `READ <file>` for each project gotchas file in code, verify and review.
 - **`check-scope`** expects changes to the ticket's own markdown file.
 - **`docLimits`** count characters instead of bytes, so accented text has the same room.
-- Phase 6 closes the ticket in its own PR when config `docs.ticketFlow` names how; commit bodies wrap at 100 characters.
+- Phase 6 closes the ticket in its own PR when config `docs.ticketFlow` names how; commit bodies wrap at 100 characters. Onboarding looks for that rule.
+- The final check and the review rounds also run the ticket's E2E specs (`--specs`), and the plan has a layer for API specs.
 
 ### Changed: shorter instructions
 

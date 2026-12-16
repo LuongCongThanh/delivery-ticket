@@ -1,8 +1,9 @@
 use crate::{config, state, Value};
 use std::{
     fs,
-    io::Write,
+    io::{ErrorKind, Write},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 use tempfile::NamedTempFile;
 
@@ -21,7 +22,7 @@ impl Ticket {
             .join("state.json");
         let snapshot = match fs::read(&file) {
             Ok(v) => v,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if e.kind() == ErrorKind::NotFound => {
                 return Ok(Self {
                     file,
                     data: Value::Null,
@@ -44,15 +45,17 @@ impl Ticket {
         config::version(&self.data, "state.json")?;
         state::validate_shape(&self.data)?;
         let lock = self.file.with_extension("json.lock");
-        let mut handle = fs::File::create_new(&lock).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::AlreadyExists {
-                format!(
-                    "State conflict: {} is held. Check the writer PID and retry after it finishes.",
-                    lock.display()
-                )
-            } else {
-                e.to_string()
-            }
+        let mut handle = fs::File::create_new(&lock).map_err(|e| match e.kind() {
+            ErrorKind::AlreadyExists => format!(
+                "State conflict: {} is held. Check the writer PID and retry after it finishes.",
+                lock.display()
+            ),
+            // Windows also says so while the lock of a writer that just finished is being deleted.
+            ErrorKind::PermissionDenied if cfg!(windows) => format!(
+                "State conflict: cannot create {}: {e}. Retry; if it stays, check the folder's permissions.",
+                lock.display()
+            ),
+            _ => format!("{}: {e}", lock.display()),
         })?;
         // All exits after exclusive creation release only our own lock.
         let guard = Lock(lock);
@@ -87,13 +90,52 @@ pub fn atomic(path: &Path, data: &Value) -> Result<(), String> {
     tmp.write_all(b"\n")
         .and_then(|_| tmp.as_file().sync_all())
         .map_err(|e| e.to_string())?;
-    tmp.persist(path).map_err(|e| e.to_string())?;
-    Ok(())
+    persist(tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+/// Windows refuses to replace a file while a reader, a virus scanner or an indexer has it open, usually for milliseconds.
+fn persist(mut tmp: NamedTempFile, path: &Path) -> std::io::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        match tmp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(e)
+                if cfg!(windows)
+                    && e.error.kind() == ErrorKind::PermissionDenied
+                    && Instant::now() < deadline =>
+            {
+                tmp = e.file;
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(e) => return Err(e.error),
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    #[cfg(windows)]
+    #[test]
+    fn a_write_waits_for_a_program_that_has_the_file_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("state.json");
+        fs::write(&file, "{}").unwrap();
+        // Shares reading only, so the file cannot be replaced while it is open.
+        let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&file);
+        let reader = open().unwrap();
+        let closer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(reader);
+        });
+        atomic(&file, &json!({"phase":"plan"})).unwrap();
+        closer.join().unwrap();
+        assert!(fs::read_to_string(&file).unwrap().contains("plan"));
+
+        let _reader = open().unwrap();
+        assert!(atomic(&file, &json!({})).is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
     #[test]
     fn stale_snapshot_and_foreign_lock() {
         let dir = tempfile::tempdir().unwrap();

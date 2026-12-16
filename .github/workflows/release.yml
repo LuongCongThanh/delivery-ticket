@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The tag is the version in SKILL.md
-        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version: *//p' SKILL.md | head -n 1)"
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version: *//p' SKILL.md | head -n 1)"
       - run: rustup toolchain install stable --profile minimal
       - run: rustup default stable
       - run: rustup target add ${{ matrix.target }}

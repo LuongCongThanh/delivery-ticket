@@ -118,7 +118,7 @@ fn check_release(root: &Path, exe: &str) -> Result<(), String> {
     let own = env!("CARGO_PKG_VERSION");
     match agent::frontmatter(&skill, "version") {
         Some(skill) if skill != own => Err(format!(
-            "dt {own} does not match skill {skill}: run the skill's install script again to replace {exe}"
+            "dt {own} does not match skill {skill}: run \"{exe}\" update (with --project for a skill installed in this project), then start again"
         )),
         _ => Ok(()),
     }

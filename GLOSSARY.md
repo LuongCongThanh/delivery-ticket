@@ -80,6 +80,14 @@ _Avoid_: plugin, feature, extension
 The first run in a project, which scans what the project already has and decides what to reuse, adapt or create.
 _Avoid_: setup, init, install
 
+**Update**:
+Moving an installed copy of the skill to a newer release. It never changes what a project's hooks run.
+_Avoid_: upgrade, sync, pull
+
+**Upgrade**:
+A project's deliberate move of the `dt` version its hooks pin, committed like any other change.
+_Avoid_: update
+
 **Project script**:
 A command the project already owns that takes the place of the flow's own check for one step.
 _Avoid_: custom script, override

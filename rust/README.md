@@ -31,7 +31,7 @@ Copy again after each rebuild: between releases the version does not change, so 
 | `docs.rs`, `trace.rs`, `design.rs`, `report.rs`, `scope.rs`, `staged.rs`, `ship.rs`, `evidence.rs`, `fingerprint.rs`, `decision.rs` | reading ticket documents, and one check or writer each |
 | `capabilities/` | one module per capability command |
 | `hooks.rs`, `install_hooks.rs`, `pin.rs` | the hooks, their installation, the pinned version and its cache |
-| `install.rs`, `onboard.rs`, `agent.rs` | skill and companion installation, onboarding, agent detection |
+| `install.rs`, `update.rs`, `onboard.rs`, `agent.rs` | skill and companion installation, the move to a new release, onboarding, agent detection |
 | `shell.rs`, `http.rs`, `imports.rs` | project commands with a time limit, HTTP through `curl`, import specifiers |
 
 A new command is a row in `COMMANDS`, a `match` arm, and tests. Exit codes: 0 success, 1 a failed check or refused change, 2 wrong usage or unreadable input, 3 an `api` write that G1 did not approve.
@@ -62,6 +62,6 @@ Always exit 2 with files unchanged:
 ## Release
 
 1. Set the same version in `SKILL.md` and `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and give `CHANGELOG.md` its heading.
-2. Push the tag `v<version>`. [release.yml](../.github/workflows/release.yml) tests and builds each of the six targets on its own OS and CPU, then publishes `dt-<os>-<cpu>[.exe]` and `SHA256SUMS`.
+2. Push the tag `v<version>`. [release.yml](../.github/workflows/release.yml) tests and builds each of the six targets on its own OS and CPU, then publishes `dt-<os>-<cpu>[.exe]` and `SHA256SUMS`. From then on `dt update` and the install scripts take this version.
 
 Never replace the files of a published release: projects pin their checksums. Fix forward with a new version.

@@ -23,6 +23,7 @@ mod staged;
 mod start;
 mod state;
 mod trace;
+mod update;
 mod workflow;
 use project::Ticket;
 use serde_json::Value;
@@ -63,7 +64,8 @@ const COMMANDS: &[(&str, &str, &[&str])] = &[
     ("match-icon", "<design.svg> [--dir <folder>] [--top 5]", &["dir", "top"]),
     ("onboard", "--scan | --write-blocks [--create] | --verify", &["scan", "write-blocks", "create", "verify"]),
     ("install-hooks", "[--guards commit-msg,pre-commit,pre-push] [--agent-hooks claude] [--write] [--merge] [--upgrade]", &["guards", "agent-hooks", "write", "merge", "upgrade"]),
-    ("install", "[--check | --apply] [--companions] [--npx] [--project [--dir <root>]]", &["check", "apply", "companions", "npx", "project", "dir"]),
+    ("install", "[--check | --apply] [--companions] [--npx] [--project [--dir <root>]] [--since <version>]", &["check", "apply", "companions", "npx", "project", "dir", "since"]),
+    ("update", "[--check] [--project [--dir <root>]]", &["check", "project", "dir"]),
 ];
 /// Options without a value.
 const FLAGS: &[&str] = &[
@@ -216,6 +218,9 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
     }
     if command == "install" {
         return install::run(&a);
+    }
+    if command == "update" {
+        return update::run(&a);
     }
     let config = config::load()?;
     if command == "onboard" {

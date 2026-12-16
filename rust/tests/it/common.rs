@@ -297,7 +297,11 @@ fn normalize(p: &Project, text: &str) -> String {
             .replace_all(&s, to)
             .into_owned();
     }
-    s
+    // The separators of a path inside the project depend on the system.
+    Regex::new(r"<project>\\\S*")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| c[0].replace('\\', "/"))
+        .into_owned()
 }
 
 /// Run `dt` and compare exit code, both streams and every changed file with `tests/golden/<name>.txt`.

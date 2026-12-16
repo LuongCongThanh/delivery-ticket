@@ -1,7 +1,7 @@
 use crate::{
     config,
     docs::*,
-    scope::{changed, directories, git},
+    scope::{changed, directories, git, test_pattern},
     ship::on_head,
     state::items,
     Output, Value,
@@ -119,7 +119,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
     let cases = by_ac(&rows)?;
     let enabled = |name: &str| cfg["capabilities"][name]["enabled"] == true;
     let existing = Regex::new(r"(?i)\blocal\s*\(existing\)").unwrap();
-    let file_ext = Regex::new(r"(?i)\.[a-z0-9]+$").unwrap();
+    let test_file = test_pattern(cfg)?;
     for (id, who) in &owners {
         if !deliverable(who) {
             continue;
@@ -145,7 +145,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         }
         for cell in r.get("unit").split(char::from(96)).skip(1).step_by(2) {
             let f = cell.split(':').next().unwrap_or("").trim();
-            if file_ext.is_match(f)
+            if test_file.find(f).is_some()
                 && !Path::new(f).exists()
                 && !tracked
                     .split_terminator('\0')

@@ -160,6 +160,21 @@ fn check_ac_trace() {
 }
 
 #[test]
+fn check_ac_trace_reads_only_test_files_in_the_unit_cell() {
+    let cell = "`src/cart.test.js`: total shown with `Promise.all` from `cart.test.js`";
+    let spec = SPEC.replace("`src/cart.test.js`: total shown", cell);
+    let p = project(json!({}), &[(SPEC_FILE, &spec)]);
+    p.dt(&args("check-ac-trace", &[]))
+        .code(0)
+        .lacks("Promise.all")
+        .has("AC TRACE OK");
+    std::fs::remove_file(p.path("src/cart.test.js")).unwrap();
+    p.dt(&args("check-ac-trace", &[]))
+        .code(1)
+        .line("FAIL trace: AC02: test file src/cart.test.js does not exist");
+}
+
+#[test]
 fn check_ac_trace_reads_a_full_plan() {
     let plan = "## 0. Slices\n\n| Slice | AC |\n| --- | --- |\n| S1 | AC01 |\n\n## 1. Changes per AC\n\n`src/x.js`\n\n## 2. Tests per AC\n\n| AC | Unit / component | E2E | Visual | Real API |\n| --- | --- | --- | --- | --- |\n| AC01–AC02 | `x.test.js` a \\| b | — | — | — |\n";
     let p = project(json!({}), &[("docs/tickets/PROJ-1/PROJ-1-plan.md", plan)]);
@@ -384,6 +399,30 @@ fn collect_evidence() {
         &p,
         &args("collect-evidence", &["--results", "results.json", "b.json"]),
     );
+}
+
+#[test]
+fn collect_evidence_maps_gate_steps_to_acs() {
+    let map = json!({"step:script:conventions":"AC01","step:script:swagger":"AC02","step:script:secrets":"AC02"}).to_string();
+    let summary = "# Gate verify\n\n| Step | Status | Time | Log / note |\n| --- | --- | --- | --- |\n| script:conventions | GREEN | 1.2 s | `a.log` |\n| script:swagger | RED | 0.4 s | `b.log` |\n\nGATE RED\n";
+    let p = project(
+        json!({}),
+        &[
+            (MAP, &map),
+            (".delivery/proj-1/logs/gate/verify/summary.md", summary),
+        ],
+    );
+    p.dt(&args("collect-evidence", &[]))
+        .code(0)
+        .has("INDEX: evidence/PROJ-1/INDEX.md (3 rows, 2 FAIL)")
+        .lacks("unmapped");
+    let index = std::fs::read_to_string(p.path("evidence/PROJ-1/INDEX.md")).unwrap();
+    assert!(
+        index.contains("| AC01 | step:script:conventions | step | PASS | — |"),
+        "{index}"
+    );
+    assert!(index.contains("| AC02 | step:script:swagger | step | FAIL | step script:swagger is RED in the verify gate |"), "{index}");
+    assert!(index.contains("| AC02 | step:script:secrets | step | FAIL | step script:secrets did not run in the verify gate |"), "{index}");
 }
 
 #[test]

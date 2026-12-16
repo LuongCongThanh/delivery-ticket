@@ -29,7 +29,7 @@ Goal: a plan the user can approve at G1 in one pass, written to `docs/tickets/<K
 3. **Test data** (capability `real-api`): the data matrix per `capabilities/real-api/CAPABILITY.md`.
 4. **Write list** (capability `real-api`): every permanent write on a shared environment the phases will do, with account and target record. Approved once at G1, then run without asking again.
 5. **Pre-existing issues on touched screens** (capability `a11y` or `visual`): probe each screen the ticket changes once on HEAD, before any code change; every violation found is pre-existing: list it for G1 with its cause and the options *fix in this ticket* / *suppress with a ticket key the user gives*.
-6. **TC → evidence map:** `.delivery/<key>/evidence-map.json`: `{ "<TC id or test name>": "<AC or AC range>" }`. Happy-case tests only need to cover every AC once.
+6. **TC → evidence map:** `.delivery/<key>/evidence-map.json`: `{ "<TC id or test name>": "<AC or AC range>" }`. Happy-case tests only need to cover every AC once. An AC proved by a command the verify gate runs (a project script, lint) maps `"step:<step name in the gate summary>"`, e.g. `"step:script:conventions"`: GREEN there is its PASS.
 7. **Slices.** Group the ACs to code into vertical slices: each a thin end-to-end change (types → data → logic → UI → tests), green on its own, one session in size.
    - One slice when the ticket touches one screen or module and has ≤ 5 ACs to code.
    - Otherwise group by screen or flow; ACs sharing files go together; aim for 2–5 slices.

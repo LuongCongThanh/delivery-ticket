@@ -2,6 +2,16 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## Unreleased
+
+### Fixed: lessons from be-demo retro 5
+
+- **`check-ac-trace`** reads a backticked name in the unit column as a test file only when it matches `testFilePattern`; `Promise.all` or a function name no longer turns the trace red.
+- **`collect-evidence`** maps an AC to a verify-gate step: an `evidence-map.json` key `step:<step name>` (e.g. `step:script:conventions`) is PASS when that step is GREEN in the verify summary, so an AC proved by a command needs no hand-written JSON.
+- **`start-run`** warns about uncommitted files of other tickets under the ticket, state and evidence folders: they follow every branch switch.
+- **Phase 1:** a ticket delivered again on a new branch, after its earlier code merged, takes the new branch point as `sinceRef`.
+- **`reference/blocker.md`:** an AC that only a release can prove, with `real-api` off, is a runnable check plus a `continue` blocker, and each open AC needs its own `state.blocked` item.
+
 ## 0.2.0 (2026-12-16)
 
 ### Added: `dt update`

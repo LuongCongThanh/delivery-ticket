@@ -1,7 +1,7 @@
 $ dt spec-decision --key PROJ-1 --add | Q2 | AC01 | New |
 exit 0
 --- stdout
-DECISION OK row added · spec 1445 B / 8192 B
+DECISION OK row added · spec 1415 chars / 8192 chars
 --- stderr
 --- wrote docs/tickets/PROJ-1/PROJ-1-spec.md
 # PROJ-1: Demo — Spec

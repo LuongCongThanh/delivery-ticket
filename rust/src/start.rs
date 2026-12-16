@@ -14,13 +14,13 @@ fn git(args: &[&str]) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&result.stdout).trim().into())
 }
-fn history(s: &Value, key: &str, out: &mut Vec<String>, errors: &mut Vec<String>) {
+fn history(cfg: &Value, s: &Value, key: &str, out: &mut Vec<String>, errors: &mut Vec<String>) {
     let mut stale = vec![];
     for commit in items(&s["commits"]) {
         let Some(sha) = commit["sha"].as_str().filter(|sha| !sha.is_empty()) else {
             continue;
         };
-        match ship::on_head(commit, key) {
+        match ship::on_head(cfg, commit, key) {
             None => stale.push(sha),
             Some(now) if now != sha => out.push(format!("COMMIT MOVED {sha} -> {now}")),
             _ => {}
@@ -71,6 +71,22 @@ fn history(s: &Value, key: &str, out: &mut Vec<String>, errors: &mut Vec<String>
             }
         }
     }
+}
+/// The project's recorded traps: a fresh session or a sub-agent opens them only when they are named.
+fn gotchas(cfg: &Value) -> Vec<String> {
+    let dir = config::string(cfg, "/paths/gotchas").trim_end_matches('/');
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".md"))
+        .collect();
+    names.sort();
+    names
+        .iter()
+        .map(|name| format!("READ {dir}/{name}"))
+        .collect()
 }
 fn source_line(s: &Value) -> Option<String> {
     let sources = s["sources"].as_object()?;
@@ -186,7 +202,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
             }
         }
     };
-    history(s, key, &mut out, &mut errors);
+    history(&cfg, s, key, &mut out, &mut errors);
     let slice = if phase == "code" && state::present(&s["currentSlice"]) {
         format!(" slice {}", text(&s["currentSlice"]))
     } else {
@@ -264,6 +280,9 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     }
     if let Some(file) = phase_file(phase, s["type"] == "bug").filter(|_| phase != "done") {
         out.push(read(file))
+    }
+    if matches!(phase, "code" | "verify" | "review") {
+        out.extend(gotchas(&cfg))
     }
     out.extend(errors);
     if marked {

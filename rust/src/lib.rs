@@ -46,7 +46,7 @@ const COMMANDS: &[(&str, &str, &[&str])] = &[
     ("check-scope", "--key <KEY> [--since <ref>]", &["key", "since"]),
     ("slice-gate", "--key <KEY> --label <slice|final|verify|review-rN> [--files a,b] [--specs a,b] [--trace | --trace-no-real]", &["key", "label", "files", "specs", "trace", "trace-no-real"]),
     ("check-ac-trace", "--key <KEY> [--since <ref>] [--no-real]", &["key", "since", "no-real"]),
-    ("collect-evidence", "--key <KEY> [--results <playwright json>]... [--kind e2e|real]", &["key", "results", "kind"]),
+    ("collect-evidence", "--key <KEY> [--results <playwright, vitest or jest json>]... [--kind e2e|real]", &["key", "results", "kind"]),
     ("check-report", "--key <KEY>", &["key"]),
     ("check-staged", "--key <KEY> [--fix]", &["key", "fix"]),
     ("check-ship", "--key <KEY> [--branch-only]", &["key", "branch-only"]),

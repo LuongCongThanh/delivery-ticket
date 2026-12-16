@@ -133,6 +133,11 @@ pub fn inspect(cfg: &Value, s: &Value, key: &str, since: &str) -> Result<Report,
         config::string(cfg, "/glossaryPath"),
         config::string(cfg, "/paths/retroQueue"),
     ];
+    let source = &s["sources"]["ticket"];
+    let ticket_file = match source["kind"].as_str() {
+        Some("markdown" | "file") => source["ref"].as_str().unwrap_or("").replace('\\', "/"),
+        _ => String::new(),
+    };
     for f in files {
         let matches = |at: &str| config::starts_with_any(cfg, at, &f);
         let is_shared = matches("/sharedPaths");
@@ -149,6 +154,7 @@ pub fn inspect(cfg: &Value, s: &Value, key: &str, since: &str) -> Result<Report,
         } else if dirs.iter().any(|p| f.starts_with(p))
             || f.starts_with(&adr)
             || plumbing.contains(&f.as_str())
+            || f == ticket_file
             || matches("/localePaths")
             || matches("/e2ePaths")
             || snapshot.is_match(&f)

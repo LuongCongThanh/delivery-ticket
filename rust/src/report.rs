@@ -17,10 +17,10 @@ fn quality(report: &str, limit: u64, out: &mut Vec<String>) {
             out.push(format!("section {i} is missing"))
         }
     }
-    if limit > 0 && report.len() as u64 > limit {
+    let size = report.chars().count();
+    if limit > 0 && size as u64 > limit {
         out.push(format!(
-            "report is {} B, over the cap of {limit} B",
-            report.len()
+            "report is {size} chars, over the cap of {limit} chars"
         ))
     }
     let mut fence = false;
@@ -126,7 +126,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str) -> Output {
         out.push("section 7 needs the re-run commands in a code block".into())
     }
     if out.is_empty() {
-        Ok((0, format!("REPORT OK ({} B)", report.len())))
+        Ok((0, format!("REPORT OK ({} chars)", report.chars().count())))
     } else {
         Ok(crate::red("report", out, "REPORT RED"))
     }

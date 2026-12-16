@@ -7,15 +7,15 @@ Follow SKILL.md → *Sub-agents* for delegation. If test-real ran, continue in t
 1. **Final checks** (each from the config; skip what is not configured):
 
    ```bash
-   <dt> slice-gate --key <KEY> --label verify --trace
+   <dt> slice-gate --key <KEY> --label verify --trace [--specs <the ticket's E2E specs>]
    ```
 
    It runs lint, typecheck (capability `scoped-typecheck` splits errors into ticket-caused and pre-existing), the ticket's tests, the ticket's E2E specs, and every enabled capability check, and writes a short summary per command to `.delivery/<key>/logs/gate/verify/`. Ticket-caused red → back to phase 3 rules, fix, run again. A red test outside the ticket's ACs → `phases/3-code.md` → *Inside a slice*. Pre-existing lint or type errors → report section 5.
-2. **Record** (capability `e2e`): run the ticket's E2E specs once with the evidence settings of `capabilities/e2e/CAPABILITY.md`. With `evidence.media: false`, record no screenshots or video: the run's text result is the evidence. Real-API evidence is test-real's green run; record nothing again unless its code changed after that run.
+2. **Record** the ticket's E2E specs once, as JSON for step 3. Capability `e2e` on → the evidence settings of `capabilities/e2e/CAPABILITY.md`. Off, with `commands.e2eSpecs` set → the project's own runner with its JSON reporter, e.g. `<e2eSpecs> --reporter=json --outputFile=.delivery/<key>/logs/e2e.json` for Vitest. With `evidence.media: false`, record no screenshots or video: the run's text result is the evidence. Real-API evidence is test-real's green run; record nothing again unless its code changed after that run.
 3. **Collect:**
 
    ```bash
-   <dt> collect-evidence --key <KEY>
+   <dt> collect-evidence --key <KEY> [--results <JSON of step 2>]
    ```
 
    It writes `evidence/<KEY>/INDEX.md` (one row per test: AC, test, kind, PASS / FAIL + first error line, files), copies the short verify logs, and, when `evidence.media` is on, the screenshots / video of each mapped E2E test, named after what they show. Each test keeps only its latest run (`evidence-prune`); a removed AC's folders are deleted. A file over `evidence.maxFileMB` (default 5) is listed under `LARGE` and asked about before the commit.

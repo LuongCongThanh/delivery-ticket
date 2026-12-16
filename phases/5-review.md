@@ -39,7 +39,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    - report only: smells, pre-existing issues, points for the product owner or another team. Ask before reverting anything in `state.userRequested`.
    - each fix: regression test first when there is a seam.
    - round check, once per round: `<dt> slice-gate --key <KEY> --label review-r<n> --trace`; changed UI → re-record its evidence (phase 4 steps 2–3).
-6. **Write** the report section *Code review* within the 10 KB cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
+6. **Write** the report section *Code review* within the report's size cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
 7. **G2** (main session, SKILL.md → *Gates*):
    1. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
    2. `<dt> transition-state --key <KEY> --to g2 --next "present G2" --reason "review complete"`.

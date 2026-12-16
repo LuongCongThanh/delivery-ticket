@@ -13,6 +13,17 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - `install.sh` and `install.ps1` download `dt` for this machine and verify its checksum, or build it with cargo when there is no release.
 - CI runs the Rust checks on three systems; a `v*` tag builds and publishes the six release binaries.
 
+### Changed: lessons from an API project
+
+- **`slice-gate --specs`** runs `commands.e2eSpecs` whenever it is set; capability `e2e` governs browser evidence only. A project that set the command with the capability off now runs those specs. Without the command the gate prints `SKIP e2e`.
+- **`slice-gate`** is red when a test file in `--files` was never in the project, or cannot run because `commands.testFiles` is missing. A test the ticket deleted is not a problem.
+- **`collect-evidence`** reads Vitest and Jest JSON next to Playwright JSON, and a test id may be followed by a space or `(`.
+- **`check-ship`, `start-run`, `check-ac-trace`:** a slug key such as `107-shared-store` is also found by the id it starts with (`git.keyPattern`): `(#107)`, `(107)`, `[107]`, `107:`.
+- **`start-run`** prints `READ <file>` for each project gotchas file in code, verify and review.
+- **`check-scope`** expects changes to the ticket's own markdown file.
+- **`docLimits`** count characters instead of bytes, so accented text has the same room.
+- Phase 6 closes the ticket in its own PR when config `docs.ticketFlow` names how; commit bodies wrap at 100 characters.
+
 ### Changed: shorter instructions
 
 - `SKILL.md`: the phase table keeps phase and output; `dt` prints the file to read, and the phase file names its companion skills. The language rule lives in `reference/rules.md` only.

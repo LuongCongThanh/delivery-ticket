@@ -32,6 +32,8 @@ One command, one call. It runs the config's commands (lint, typecheck when fast,
 <dt> slice-gate --key <KEY> --label <slice> --files <the slice's files, comma-separated> [--specs <the slice's E2E specs>]
 ```
 
+`--specs` runs through `commands.e2eSpecs`, whatever the runner (Playwright, or an API suite on Vitest) and whether or not capability `e2e` is on. `RED tests — test files not found` → correct the path in `--files`.
+
 `GATE RED` → read only the failing rows; open the named log only when that is not enough. Fix, run again.
 
 After the last slice, run it once over every changed file with `--label final --trace-no-real` (adds `check-ac-trace --no-real`).

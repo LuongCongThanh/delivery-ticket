@@ -69,12 +69,12 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         ("report", docs.report.as_ref()),
     ] {
         if let Some(doc) = doc {
-            let size = doc.len();
+            let size = doc.chars().count();
             let limit = config::integer(cfg, &format!("/docLimits/{kind}"));
-            sizes.push(format!("{kind} {size} B"));
+            sizes.push(format!("{kind} {size} chars"));
             if limit != 0 && size as u64 > limit {
                 errors.push(format!(
-                    "{}{key}-{kind}.md is {size} B, over the {kind} cap of {limit} B",
+                    "{}{key}-{kind}.md is {size} chars, over the {kind} cap of {limit} chars",
                     docs.dir
                 ))
             }
@@ -94,7 +94,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         since
     })?;
     for commit in items(&s["commits"]) {
-        let Some(sha) = on_head(commit, key).or_else(|| {
+        let Some(sha) = on_head(cfg, commit, key).or_else(|| {
             commit["sha"]
                 .as_str()
                 .filter(|sha| sha.bytes().all(|b| b.is_ascii_hexdigit()))

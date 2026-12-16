@@ -773,6 +773,28 @@ fn start_run_detects_the_agent_and_records_each_session_once() {
 }
 
 #[test]
+fn start_run_warns_about_uncommitted_files_of_other_tickets() {
+    let p = Project::new(json!({}), &[]);
+    let warn = "WARN uncommitted files of other tickets: .delivery/proj-2/state.json, docs/tickets/PROJ-2/PROJ-2-spec.md: commit them on their ticket's branch first";
+    p.write(".delivery/proj-2/state.json", "{}");
+    p.write("docs/tickets/PROJ-2/PROJ-2-spec.md", "spec");
+    p.write(".delivery/retro-queue.md", "notes");
+    p.write("docs/tickets/PROJ-1/PROJ-1-spec.md", "this ticket");
+    p.dt_env(&args("start-run", &[]), &CODEX)
+        .line(warn)
+        .lacks("retro-queue")
+        .has("NO STATE for PROJ-1");
+    p.write(STATE, state(json!({"branch":"main","phase":"plan"})));
+    p.dt_env(&args("start-run", &[]), &CODEX)
+        .line(warn)
+        .lacks("proj-1/state.json");
+    p.git(&["add", "-A"]);
+    p.git(&["stash", "-q"]);
+    p.dt_env(&args("start-run", &[]), &CODEX)
+        .lacks("WARN uncommitted");
+}
+
+#[test]
 fn start_run_names_the_project_gotchas_where_code_is_touched() {
     let p = Project::new(
         json!({"paths":{"gotchas":"docs/bẫy/"}}),

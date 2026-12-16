@@ -269,6 +269,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     files(root)?;
     let mut output = vec![];
     let mut green = false;
+    let mut steps = String::new();
     for label in ["verify", "test-real"] {
         let source = format!("{state}logs/gate/{label}/summary.md");
         if let Some(log) = read(&source)? {
@@ -277,7 +278,8 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
             fs::copy(&source, dir.join(format!("{label}-summary.md")))
                 .map_err(|e| e.to_string())?;
             if label == "verify" {
-                green = log.contains("GATE GREEN")
+                green = log.contains("GATE GREEN");
+                steps = log
             }
         } else if label == "verify" {
             output.push("WARN no verify gate summary: run slice-gate --label verify first".into())
@@ -285,7 +287,13 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     }
     let id_regex = Regex::new(r"^\[?([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[\]:(\s]").unwrap();
     let file_key = Regex::new(r"(?i)[\\/]|[.][a-z0-9]+$").unwrap();
-    let ids: Vec<_> = mapping.keys().filter(|k| !file_key.is_match(k)).collect();
+    fn step(k: &str) -> Option<&str> {
+        k.strip_prefix("step:").map(str::trim)
+    }
+    let ids: Vec<_> = mapping
+        .keys()
+        .filter(|k| !file_key.is_match(k) && step(k).is_none())
+        .collect();
     let at = now();
     let mut unmapped = vec![];
     for input in a.all("results") {
@@ -394,6 +402,21 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         }
     }
     for (name, ac) in mapping {
+        // A command the verify gate ran (config commands or projectScripts) proves an AC on its own.
+        if let Some(gate_step) = step(name) {
+            let status = steps.lines().find_map(|l| {
+                let cells: Vec<_> = l.split('|').map(str::trim).collect();
+                (cells.len() > 2 && cells[1] == gate_step).then(|| cells[2].to_owned())
+            });
+            let error = match status.as_deref() {
+                Some("GREEN") => String::new(),
+                Some(other) => format!("step {gate_step} is {other} in the verify gate"),
+                None => format!("step {gate_step} did not run in the verify gate"),
+            };
+            let result = if error.is_empty() { "PASS" } else { "FAIL" };
+            rows.push(json!({"ac":ac,"test":name,"kind":"step","result":result,"error":error,"files":[],"folder":"logs/"}));
+            continue;
+        }
         if !file_key.is_match(name) {
             continue;
         }

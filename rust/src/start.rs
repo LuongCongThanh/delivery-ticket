@@ -73,6 +73,58 @@ fn history(cfg: &Value, s: &Value, key: &str, out: &mut Vec<String>, errors: &mu
     }
 }
 /// The project's recorded traps: a fresh session or a sub-agent opens them only when they are named.
+/// Ticket files left uncommitted by another ticket: they follow every branch switch and end up in
+/// the wrong commit. Shared files directly in a root (the retro queue) and nested roots stay out.
+fn strays(cfg: &Value, key: &str) -> Option<String> {
+    let roots: Vec<String> = ["/paths/tickets", "/paths/state", "/paths/evidence"]
+        .iter()
+        .map(|p| format!("{}/", config::string(cfg, p).trim_end_matches('/')).replace('\\', "/"))
+        .collect();
+    let configured: Vec<String> = cfg["paths"]
+        .as_object()
+        .map(|o| {
+            o.values()
+                .filter_map(Value::as_str)
+                .map(|v| v.trim_end_matches('/').to_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut args = vec!["status", "--porcelain", "-z", "--untracked-files=all", "--"];
+    args.extend(roots.iter().map(String::as_str));
+    let status = git(&args)?;
+    let mut found = vec![];
+    let mut entries = status.split_terminator('\0');
+    while let Some(entry) = entries.next() {
+        if entry.starts_with(['R', 'C']) {
+            entries.next(); // the old path of a rename or copy
+        }
+        let Some(path) = entry.get(3..) else { continue };
+        let Some(root) = roots
+            .iter()
+            .filter(|r| path.starts_with(r.as_str()))
+            .max_by_key(|r| r.len())
+        else {
+            continue;
+        };
+        let Some((owner, _)) = path[root.len()..].split_once('/') else {
+            continue;
+        };
+        let folder = format!("{root}{owner}");
+        if owner.eq_ignore_ascii_case(key) || configured.iter().any(|c| c.starts_with(&folder)) {
+            continue;
+        }
+        found.push(path.to_owned());
+    }
+    found.sort();
+    (!found.is_empty()).then(|| {
+        let more = found.len().saturating_sub(5);
+        let mut list = found.into_iter().take(5).collect::<Vec<_>>().join(", ");
+        if more > 0 {
+            list.push_str(&format!(" and {more} more"))
+        }
+        format!("WARN uncommitted files of other tickets: {list}: commit them on their ticket's branch first")
+    })
+}
 fn gotchas(cfg: &Value) -> Vec<String> {
     let dir = config::string(cfg, "/paths/gotchas").trim_end_matches('/');
     let mut names: Vec<_> = std::fs::read_dir(dir)
@@ -162,6 +214,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     out.extend(found.lines);
     red |= missing;
     out.push(read("reference/rules.md"));
+    out.extend(strays(&cfg, key));
     let mut ticket = Ticket::load(key, &cfg)?;
     if ticket.data.is_null() {
         out.push(format!(

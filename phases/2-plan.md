@@ -19,6 +19,7 @@ Goal: a plan the user can approve at G1 in one pass, written to `docs/tickets/<K
    | Component / integration | changes UI or adds a data call: loading / error / empty / data, permissions, interactions, strings | — |
    | Narrow unit (hook, helper) | has a branch the component test cannot reach — say which | — |
    | Behaviour (mocked E2E) | changes a flow: one TC per branch, assert the request sent, URL state, navigation | `e2e` |
+   | API spec (a request through the running app) | adds / changes an endpoint this project serves | — (config `commands.e2eSpecs`) |
    | Accessibility | adds or changes a screen, form or modal | `a11y` |
    | Keyboard | adds a form or modal: Tab order, Enter, Esc, focus return | `e2e` |
    | Visual | adds a screen or changes layout to match a mockup | `visual` |

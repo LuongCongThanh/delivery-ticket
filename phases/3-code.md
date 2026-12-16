@@ -36,7 +36,7 @@ One command, one call. It runs the config's commands (lint, typecheck when fast,
 
 `GATE RED` → read only the failing rows; open the named log only when that is not enough. Fix, run again.
 
-After the last slice, run it once over every changed file with `--label final --trace-no-real` (adds `check-ac-trace --no-real`).
+After the last slice, run it once over every changed file with `--label final --trace-no-real` (adds `check-ac-trace --no-real`) and, when the ticket has E2E specs, `--specs <all of them>`: the gate runs no spec it is not given.
 
 ## Done when
 

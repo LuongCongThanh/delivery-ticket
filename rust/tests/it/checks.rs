@@ -410,6 +410,72 @@ fn collect_evidence_reads_vitest_json() {
     assert_eq!(meta("AC02/tc-api-002")["error"], "Error: expected 400");
 }
 
+/// A file that fails outside its tests must not leave the PASS of an earlier run as proof.
+#[test]
+fn collect_evidence_fails_the_tests_of_a_file_that_did_not_run() {
+    let map = json!({"TC-API-001":"AC01","TC-API-002":"AC02","TC-API-0020":"AC02"}).to_string();
+    let spec = "test/orders.e2e-spec.ts";
+    let p = project(
+        json!({}),
+        &[
+            (MAP, &map),
+            (spec, "it('TC-API-001: a')\nit('TC-API-002: b')"),
+        ],
+    );
+    let collect = |status: &str, message: &str, cases: serde_json::Value| {
+        let name = format!("{}/{spec}", posix(&p.root));
+        let report = json!({"testResults":[{"name":name,"status":status,"message":message,"assertionResults":cases}]});
+        p.write("vitest.json", report.to_string());
+        p.dt(&args("collect-evidence", &["--results", "vitest.json"]))
+    };
+    let case = |title: &str, status: &str| json!({"title":title,"status":status,"duration":1,"failureMessages":[]});
+    let passed = json!([
+        case("TC-API-001: a", "passed"),
+        case("TC-API-002: b", "passed")
+    ]);
+    let meta = |at: &str| p.json(&format!("evidence/PROJ-1/e2e/{at}/meta.json"));
+
+    // The file cannot be loaded: no test is reported, so its ids come from its source.
+    collect("passed", "", passed.clone()).has("2 rows, 0 FAIL");
+    collect(
+        "failed",
+        "\u{1b}[31mCannot find module 'x'\u{1b}[39m\n  at y",
+        json!([]),
+    )
+    .code(0)
+    .has("WARN test file failed: ")
+    .has("Cannot find module 'x'")
+    .line("FAIL e2e/AC01/tc-api-001")
+    .line("FAIL e2e/AC02/tc-api-002")
+    .lacks("tc-api-0020")
+    .has("2 rows, 2 FAIL");
+    assert_eq!(meta("AC01/tc-api-001")["error"], "Cannot find module 'x'");
+
+    // `beforeAll` fails: the tests are reported as skipped.
+    collect("passed", "", passed).has("2 rows, 0 FAIL");
+    let skipped = json!([
+        case("TC-API-001: a", "skipped"),
+        case("TC-API-002: b", "pending")
+    ]);
+    collect("failed", "", skipped)
+        .line("FAIL e2e/AC01/tc-api-001")
+        .line("FAIL e2e/AC02/tc-api-002");
+    assert_eq!(
+        meta("AC02/tc-api-002")["error"],
+        "the test file failed to run"
+    );
+
+    // A failing test explains the file's status: the skipped one was left out on purpose.
+    let mixed = json!([
+        case("TC-API-001: a", "failed"),
+        case("TC-API-002: b", "skipped")
+    ]);
+    collect("failed", "", mixed)
+        .line("FAIL e2e/AC01/tc-api-001")
+        .lacks("WARN test file failed")
+        .lacks("FAIL e2e/AC02/tc-api-002");
+}
+
 #[test]
 fn collect_evidence_without_inputs() {
     let p = project(json!({}), &[]);

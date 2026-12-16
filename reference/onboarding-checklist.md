@@ -29,7 +29,8 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 | Test docs | `docs/testing/`, `docs/*test*`, `TESTING.md`, a test playbook | `docs.testing` |
 | E2E conventions | `e2e/CONVENTIONS.md`, `e2e/README.md`, `cypress/README.md` | `docs.e2e` |
 | Test runner | `jest.config.*`, `vitest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `go.mod` | `commands.test`, `commands.testFiles`, test file pattern |
-| E2E runner | `playwright.config.*`, `cypress.config.*` | capability `e2e`, `commands.e2e` |
+| E2E runner | `playwright.config.*`, `cypress.config.*` | capability `e2e`, `commands.e2eSpecs` |
+| API specs | specs that call the project's own endpoints (`*.e2e-spec.*`, supertest), a runner config of their own | `commands.e2eSpecs`, `e2ePaths`; capability `e2e` stays off without a browser |
 | Lint / format | `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`, `.prettierrc*` | `commands.lint`, `commands.format` |
 | Typecheck | `tsconfig*.json`, `mypy.ini`, `pyrightconfig.json` | `commands.typecheck`, capability `scoped-typecheck` |
 | Coverage rules | thresholds in the runner config | `docs.testing` note (the flow never edits them) |
@@ -52,6 +53,7 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 | Branch naming | a branch rule in hooks or docs, existing branch names | `git.branchPattern` |
 | Base and protected branches | default branch, branch rules in hooks / docs | `git.baseBranch`, `git.protectedBranches`, `git.environments` |
 | PR flow | `.github/PULL_REQUEST_TEMPLATE.md`, a PR-only rule | `git.flow` (`push` / `pr`), `docs.prTemplate` |
+| Closing a ticket | a rule in the project's docs or ticket files on what marks a ticket done (a status field, a move to another folder) | `docs.ticketFlow`: the file that states it; none found → leave it out |
 
 ## Tickets and sources
 

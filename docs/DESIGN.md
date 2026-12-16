@@ -66,7 +66,7 @@ On only when onboarding detects what they need and the user approves. A disabled
 | `api-contract` | `swagger-contract` | `openapi.json` / `swagger.json` file or URL | spec (snapshot contract), source check (contract change → respec) | contract not tracked |
 | `doc-source:<kind>` | `confluence-*`, `snapshot-confluence`, `fetch-confluence-images` | Confluence / Notion / Google Docs links in the ticket + matching MCP | spec, source check, mockup download | ticket body only |
 | `design-assets` | `find-iconsax`, `sample-px` | mockup PNG / Figma in the ticket; an SVG icon library | code: colours from mockups, icon match by geometry | none |
-| `e2e` | E2E conventions, `attachStep`, `markAc` | Playwright, Cypress | plan (TC ids), code, verify, evidence | unit / component tests only |
+| `e2e` | E2E conventions, `attachStep`, `markAc` | Playwright, Cypress | plan (TC ids), code, verify, evidence | unit / component tests, plus the API specs of `commands.e2eSpecs` |
 | `a11y` | `expectNoA11yViolations` | `@axe-core/*` | e2e of screens the ticket touches | none |
 | `visual` | screenshot snapshots | `toHaveScreenshot`, Chromatic, Percy | verify | none |
 | `evidence-media` | images / video in `collect-evidence` | `e2e` on | evidence | **text-only evidence**: `INDEX.md` + logs |

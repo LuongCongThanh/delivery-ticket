@@ -89,6 +89,57 @@ fn runner_tests<'a>(report: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
         }
     }
 }
+/// Failures for the tests of Vitest and Jest files that failed outside a test (an import, `beforeAll`), by title or id.
+// why: such a file reports its tests as skipped or not at all, and the PASS of an earlier run would stay as proof.
+fn unrun_tests(report: &Value, ids: &[&String], out: &mut Vec<String>) -> Vec<(String, Value)> {
+    let mut failed = vec![];
+    for file in items(&report["testResults"]) {
+        let cases = items(&file["assertionResults"]);
+        if file["status"] != "failed" || cases.iter().any(|c| c["status"] == "failed") {
+            continue;
+        }
+        let name = text(&file["name"]);
+        let message = match text(&file["message"]) {
+            "" => "the test file failed to run",
+            message => message,
+        };
+        out.push(format!(
+            "WARN test file failed: {}: {}",
+            posix(Path::new(name)),
+            first_line(message)
+        ));
+        let titles: Vec<_> = if cases.is_empty() {
+            let source = fs::read_to_string(name).unwrap_or_default();
+            ids.iter()
+                .filter(|id| names(&source, id))
+                .map(|id| id.to_string())
+                .collect()
+        } else {
+            cases
+                .iter()
+                .filter(|c| matches!(text(&c["status"]), "skipped" | "pending"))
+                .map(|c| text(&c["title"]).to_owned())
+                .collect()
+        };
+        let case = json!({"status":"failed","failureMessages":[message]});
+        failed.extend(titles.into_iter().map(|title| (title, case.clone())));
+    }
+    failed
+}
+/// Whether the source names the test id as a whole word.
+fn names(source: &str, id: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || "-_".contains(c);
+    source
+        .match_indices(id)
+        .any(|(at, _)| !source[..at].ends_with(part) && !source[at + id.len()..].starts_with(part))
+}
+/// The first line of an error, without colours, short enough for a table cell.
+fn first_line(error: &str) -> String {
+    let ansi = Regex::new(r"\x1b\[[0-9;]*m").unwrap();
+    let plain = ansi.replace_all(error, "");
+    let line = plain.lines().next().unwrap_or("").trim();
+    line.chars().take(160).collect()
+}
 fn media(result: &Value, prefix: &str, dir: &Path) -> Result<Vec<String>, String> {
     let mut step = 0;
     let mut names = vec![];
@@ -233,7 +284,8 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         }
     }
     let id_regex = Regex::new(r"^\[?([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[\]:(\s]").unwrap();
-    let ansi = Regex::new(r"\x1b\[[0-9;]*m").unwrap();
+    let file_key = Regex::new(r"(?i)[\\/]|[.][a-z0-9]+$").unwrap();
+    let ids: Vec<_> = mapping.keys().filter(|k| !file_key.is_match(k)).collect();
     let at = now();
     let mut unmapped = vec![];
     for input in a.all("results") {
@@ -241,6 +293,8 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         let mut results = vec![];
         tests(&report, &mut results);
         runner_tests(&report, &mut results);
+        let unrun = unrun_tests(&report, &ids, &mut output);
+        results.extend(unrun.iter().map(|(title, case)| (title.as_str(), case)));
         for (title, r) in results {
             let id = if mapping.contains_key(title) {
                 title
@@ -294,15 +348,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
                 .or_else(|| r["error"]["message"].as_str())
                 .or_else(|| r["failureMessages"][0].as_str())
                 .unwrap_or("");
-            let error = ansi
-                .replace_all(err, "")
-                .lines()
-                .next()
-                .unwrap_or("")
-                .trim()
-                .chars()
-                .take(160)
-                .collect::<String>();
+            let error = first_line(err);
             let seconds = (r["duration"].as_f64().unwrap_or(0.) / 100.).round() / 10.;
             let secs = if seconds.fract() == 0. {
                 json!(seconds as i64)
@@ -347,7 +393,6 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
             stale.push(posix(rel))
         }
     }
-    let file_key = Regex::new(r"(?i)[\\/]|[.][a-z0-9]+$").unwrap();
     for (name, ac) in mapping {
         if !file_key.is_match(name) {
             continue;

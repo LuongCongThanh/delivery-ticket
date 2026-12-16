@@ -6,7 +6,7 @@ Read when `start-run` prints `READ <skill>/reference/resume.md`: a problem flag,
 
 - `BRANCH RED` → ask the user to switch, or to make the current branch the new `state.branch`.
 - `FINGERPRINT FAIL` → a local snapshot or mockup changed: explain it before continuing. It complements the remote source check, never replaces it.
-- `COMMITS STALE` (a squash or rebase replaced the ticket's commits) → `<dt> set-state --set commits='[{"sha":"<HEAD sha>","date":"…","note":"replaces <old sha>: <subject>"}]'` with the commits it lists on HEAD that hold this ticket's code, before anything else.
+- `COMMITS STALE` (a squash or rebase replaced the ticket's commits) → `<dt> set-state --set commits='[{"sha":"<HEAD sha>","date":"<its %aI author date>","note":"replaces <old sha>: <subject>"}]'` with the commits it lists on HEAD that hold this ticket's code, before anything else.
 - `STATE MISMATCH` (phase spec / plan / g1, yet the ticket's commits are on origin) → a state rebuilt after delivery, unless the user started a re-delivery. Repair `commits`, `mode`, `respecFrom=done` and each approved gate with `<dt> set-state --restore-gate g1=<date> --evidence "<spec section 5 row or report line>"`; then a source change goes to respec, none → done.
 - `SLICE OPEN` → when the agent can list its running sub-agents, do so first; a running one on that slice owns it until it returns. Otherwise ask the user whether another session is working on it.
 - `COMPANION MISSING <name>` → `reference/companion-skills.md` → *Missing skill*.

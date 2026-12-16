@@ -1,5 +1,5 @@
 use crate::{
-    agent, config, fingerprint, read_line, skill_root,
+    agent, config, fingerprint, read_line, ship, skill_root,
     state::{self, items, printable, text},
     workflow::phase_file,
     Args, Output, Ticket, Value,
@@ -14,14 +14,18 @@ fn git(args: &[&str]) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&result.stdout).trim().into())
 }
-fn history(s: &Value, key: &str, errors: &mut Vec<String>) {
-    let stale: Vec<_> = items(&s["commits"])
-        .iter()
-        .filter_map(|c| c["sha"].as_str())
-        .filter(|sha| {
-            !sha.is_empty() && git(&["merge-base", "--is-ancestor", sha, "HEAD"]).is_none()
-        })
-        .collect();
+fn history(s: &Value, key: &str, out: &mut Vec<String>, errors: &mut Vec<String>) {
+    let mut stale = vec![];
+    for commit in items(&s["commits"]) {
+        let Some(sha) = commit["sha"].as_str().filter(|sha| !sha.is_empty()) else {
+            continue;
+        };
+        match ship::on_head(commit, key) {
+            None => stale.push(sha),
+            Some(now) if now != sha => out.push(format!("COMMIT MOVED {sha} -> {now}")),
+            _ => {}
+        }
+    }
     let pattern = format!(
         "{}([^A-Za-z0-9-]|$)",
         regex::escape(key).replace("\\-", "-").replace("\\#", "#")
@@ -182,7 +186,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
             }
         }
     };
-    history(s, key, &mut errors);
+    history(s, key, &mut out, &mut errors);
     let slice = if phase == "code" && state::present(&s["currentSlice"]) {
         format!(" slice {}", text(&s["currentSlice"]))
     } else {

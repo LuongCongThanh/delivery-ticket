@@ -2,6 +2,7 @@ use crate::{
     config,
     docs::*,
     scope::{changed, directories, git},
+    ship::on_head,
     state::items,
     Output, Value,
 };
@@ -93,13 +94,15 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         since
     })?;
     for commit in items(&s["commits"]) {
-        let Some(sha) = commit["sha"]
-            .as_str()
-            .filter(|sha| sha.bytes().all(|b| b.is_ascii_hexdigit()))
-        else {
+        let Some(sha) = on_head(commit, key).or_else(|| {
+            commit["sha"]
+                .as_str()
+                .filter(|sha| sha.bytes().all(|b| b.is_ascii_hexdigit()))
+                .map(String::from)
+        }) else {
             continue;
         };
-        if let Ok(names) = git(&["show", "--name-only", "-z", "--format=", sha]) {
+        if let Ok(names) = git(&["show", "--name-only", "-z", "--format=", &sha]) {
             files.extend(names.split_terminator('\0').map(String::from));
         }
     }

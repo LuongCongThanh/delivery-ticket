@@ -6,6 +6,10 @@
 - An example without `--key` still needs `--key <KEY>`; only `test-titles` takes none.
 - Keep that one prefix for the whole run. A red check or a refused write is a result: fix its cause, then run the same command again.
 
+## Paths
+
+`docs/tickets/`, `.delivery/`, `evidence/`, `docs/delivery/…` and `docs/adr/` in these files and their commands are the defaults of the config's `paths`. The project sets another → use that one everywhere; `dt` already does.
+
 ## Scope
 
 - **Scope = the ACs + what the user asks.** Change code only where an AC or the ticket's API contract requires it. A mockup shows how an AC looks; a mockup element with no AC is a G1 question. Lines that render or trigger an AC's outcome are the ticket's, old or new, and so are lint / type errors on lines the ticket changes. Other pre-existing issues go to the report.
@@ -42,7 +46,7 @@ Invoking this skill is the request to run tests, in phases 3–5, and only for t
 
 - Unit / component tests: the files `slice-gate` selects (capability `related-tests`, or the project's naming rule). No folder or module sweep, no coverage run unless the user asks.
 - E2E (capability `e2e`): the ticket's changed specs; real-API tests (capability `real-api`): the TCs of its ACs.
-- A red test outside the ticket's ACs is pre-existing once proven red on HEAD (`phases/3-code.md` → *Inside a slice*): one report line, then move on.
+- A red test outside the ticket's ACs: prove it on HEAD and ask the user (`phases/3-code.md` → *Inside a slice*). Accepted → `state.acceptedRedTests`, one report line, then move on.
 - Never weaken or delete an assertion to make a test pass. Source wrong → fix the source; test outdated → update it and say why in the report.
 - Never add a focused or skipped test (`.only`, `.skip`, `xit`, the patterns in config `guards.forbiddenTestPatterns`).
 

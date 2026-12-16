@@ -15,6 +15,10 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 
 ### Fixed
 
+- **Shipping with `one-commit`:** `check-ship`, `start-run` and `check-ac-trace` follow a ticket commit through an amend or rebase by its author date (`state.commits[].date`, now the full `%aI` date), so phase 7 no longer ends in `SHIP RED`; `start-run` prints `COMMIT MOVED`. The pushed commit now holds `phase: done`. Entries with only a day behave as before.
+- **`save-snapshot`:** a changed text goes to `<name>-<version>.md` and the old snapshot stays, so respec can compare them. Without `--version`, a changed text gets its hash as version instead of keeping the old number.
+- Work added at G2 goes back through `review`; a blocker is stored after the user decides, not before.
+- One rule each, where files disagreed: the source check (every content change → respec), a red test outside the ticket (prove, then ask), the `google-docs` kind (was also `gdocs`), and document paths (the config's `paths` win).
 - File names with accents or other non-ASCII characters are read correctly by the scope, trace, staged and test-title checks and by the `pre-commit` hook.
 - `collect-evidence --results a.json b.json` is an error; the second file used to be ignored. Repeat the flag per file.
 

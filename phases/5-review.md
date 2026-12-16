@@ -44,7 +44,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    1. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
    2. `<dt> transition-state --key <KEY> --to g2 --next "present G2" --reason "review complete"`.
    3. Present G2: the step-1 decisions; review summary; scope (shared files, requested changes); AC ↔ test; test counts; files to eyeball; open rows of `<KEY>-gap.md` and `<KEY>-ui-gap.md`; open external requests; the commit message from `templates/commit-msg.md`. Say that approving G2 lets phase 6 commit (and push per `pushMode`) to `state.branch` with no further approval; the user is asked again only for a guard bypass or a `FAIL` line of `check-ship`.
-   4. Work the user adds (*fix now*, a requested change) → the fix-loop sub-agent (or the main session); record `userRequested`, then repeat step 7.
+   4. Work the user adds (*fix now*, a requested change) → record `userRequested`, `<dt> transition-state --key <KEY> --to review --next "apply the work added at G2" --reason "user added work at G2"`, hand it to the fix-loop sub-agent (or the main session), then repeat step 7.
    5. On approval: `<dt> transition-state --key <KEY> --to ship --gate g2 --next "phase 6: source check, then commit" --reason "G2 approved"`.
 
 ## Done when

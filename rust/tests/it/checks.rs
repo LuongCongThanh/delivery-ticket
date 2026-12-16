@@ -650,6 +650,37 @@ fn check_ship() {
     );
 }
 
+/// Phases 6 and 7 with `one-commit`: record the commit, then amend the state and the retro note into it.
+#[test]
+fn an_amended_ticket_commit_is_still_the_tickets() {
+    let p = project(json!({}), &[("a.txt", "a")]);
+    p.git(&["switch", "-q", "-c", "feat/PROJ-1-demo"]);
+    p.write("a.txt", "b");
+    let old = p.commit("PROJ-1: add a");
+    let date = p.git(&["log", "-1", "--format=%aI"]);
+    let record = |date: &str| state(json!({"phase":"done","commits":[{"sha":old,"date":date}]}));
+    p.write(STATE, record(&date));
+    p.write("retro.md", "note");
+    p.git(&["add", "-A"]);
+    p.git(&["commit", "-q", "--amend", "--no-edit"]);
+    let new = p.git(&["rev-parse", "HEAD"]);
+    assert_ne!(old, new);
+    p.dt(&args("check-ship", &[]))
+        .code(0)
+        .line("SHIP OK")
+        .lacks("WARN tree");
+    p.dt(&args("start-run", &[]))
+        .line(&format!("COMMIT MOVED {old} -> {new}"))
+        .lacks("COMMITS STALE");
+
+    // A day alone, or two commits with that author date, identify nothing.
+    p.write(STATE, record("2026-01-01"));
+    p.dt(&args("check-ship", &[])).code(1).has("not on HEAD");
+    p.write(STATE, record(&date));
+    p.commit("PROJ-1: second");
+    p.dt(&args("check-ship", &[])).code(1).has("not on HEAD");
+}
+
 #[test]
 fn check_ship_matches_complete_keys() {
     for key in ["PROJ-1", "#45", "login-form", "a.b"] {

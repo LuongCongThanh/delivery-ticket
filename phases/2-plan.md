@@ -42,7 +42,7 @@ Goal: a plan the user can approve at G1 in one pass, written to `docs/tickets/<K
 
    Covered when they apply: the write list; data the project cannot create + the drafted external request; an external service not ready → wait, or build against the contract with fixtures plus an alignment step; the branch rename from `<dt> check-ship --branch-only`; pre-existing violations of step 5; visual ACs: mockup files present, or values to ask for; a new screen whose mockup is missing or ambiguous → the option *throwaway UI first* (`prototype` companion skill, deleted before the first slice).
 
-   On approval store `gates.g1` (via `--gate g1`), `approvedMutations` and `pushMode`, run `<dt> transition-state --key <KEY> --to code --gate g1 --next "phase 3: start currentSlice" --reason "G1 approved"`, then print the clear point. A needed external request does not stop phase 3: build against fixtures and mark the AC in `blocked`.
+   On approval store `gates.g1` (via `--gate g1`), `approvedMutations` and `pushMode`, run `<dt> transition-state --key <KEY> --to code --gate g1 --next "phase 3: start currentSlice" --reason "G1 approved"`, then print the clear point. A needed external request does not stop phase 3: build against fixtures and add the AC to `blocked` with the decision G1 gave (`"continue"`).
 
 ## Done when
 

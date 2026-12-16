@@ -5,9 +5,9 @@ SNAPSHOT CHANGED spec 7 -> 8 (3 lines)
   - AC1: total
   + AC1: total with VAT
   + AC1: total with VAT
-SAVED .delivery/proj-1/sources/spec.md (version 8); run check-source-fingerprint --key PROJ-1 --update
+SAVED .delivery/proj-1/sources/spec-8.md (version 8); run check-source-fingerprint --key PROJ-1 --update
 --- stderr
---- wrote .delivery/proj-1/sources/spec.md
+--- wrote .delivery/proj-1/sources/spec-8.md
 # Spec
 
 AC1: total with VAT
@@ -37,7 +37,7 @@ AC1: total with VAT
       "kind": "confluence",
       "url": "https://wiki/x",
       "version": "8",
-      "snapshot": ".delivery/proj-1/sources/spec.md",
+      "snapshot": ".delivery/proj-1/sources/spec-8.md",
       "sha256": "b8c041d69bff84138d914bc213d4c5e1abb1cf4aaf3fabef7dbee7a520c3bf36",
       "fetchedAt": "<time>"
     }

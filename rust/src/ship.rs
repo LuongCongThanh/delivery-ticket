@@ -4,6 +4,7 @@ use crate::{
     state::{items, text},
     Output, Value,
 };
+use chrono::DateTime;
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 
@@ -43,6 +44,45 @@ fn exists(r: &str) -> bool {
 fn ancestor(r: &str) -> bool {
     git(&["merge-base", "--is-ancestor", r, "HEAD"]).is_ok()
 }
+/// Finds the ticket key as a whole word.
+fn key_token(key: &str) -> Result<Regex, String> {
+    Regex::new(&format!(
+        r"(^|[^\p{{L}}\p{{N}}_-]){}($|[^\p{{L}}\p{{N}}_-])",
+        regex::escape(key)
+    ))
+    .map_err(|e| e.to_string())
+}
+/// The commit on HEAD that an entry of `state.commits` stands for, or None when history lost it.
+// why: the state is part of the commit it describes, so it can never hold that commit's final sha. An amend or a
+// rebase changes the sha and keeps the author date, which identifies the commit in every clone.
+pub fn on_head(commit: &Value, key: &str) -> Option<String> {
+    let sha = text(&commit["sha"]);
+    if (7..=40).contains(&sha.len()) && sha.bytes().all(|b| b.is_ascii_hexdigit()) && ancestor(sha)
+    {
+        return Some(sha.into());
+    }
+    let authored = DateTime::parse_from_rfc3339(commit["date"].as_str()?)
+        .ok()?
+        .timestamp()
+        .to_string();
+    let token = key_token(key).ok()?;
+    let log = git(&[
+        "log",
+        "--fixed-strings",
+        &format!("--grep={key}"),
+        "--format=%H %at %s",
+        "HEAD",
+        "--",
+    ])
+    .ok()?;
+    let mut same = log.lines().filter_map(|row| {
+        let mut parts = row.splitn(3, ' ');
+        let (sha, at, subject) = (parts.next()?, parts.next()?, parts.next()?);
+        (at == authored && token.is_match(subject)).then(|| sha.to_string())
+    });
+    // Two candidates: a guess could name the wrong commit.
+    same.next().filter(|_| same.next().is_none())
+}
 fn commits(
     lines: &mut Vec<String>,
     cfg: &Value,
@@ -56,14 +96,9 @@ fn commits(
     let mut stale = vec![];
     let mut known = vec![];
     for c in items(&s["commits"]) {
-        let sha = text(&c["sha"]);
-        if !(7..=40).contains(&sha.len())
-            || !sha.bytes().all(|b| b.is_ascii_hexdigit())
-            || !ancestor(sha)
-        {
-            stale.push(sha)
-        } else {
-            known.push(sha)
+        match on_head(c, key) {
+            Some(sha) => known.push(sha),
+            None => stale.push(text(&c["sha"])),
         }
     }
     if !stale.is_empty() {
@@ -95,11 +130,7 @@ fn commits(
         None
     };
     if let Some(upstream) = upstream {
-        let token = Regex::new(&format!(
-            r"(^|[^\p{{L}}\p{{N}}_-]){}($|[^\p{{L}}\p{{N}}_-])",
-            regex::escape(key)
-        ))
-        .map_err(|e| e.to_string())?;
+        let token = key_token(key)?;
         let log = git(&[
             "log",
             "--format=%H %s",
@@ -112,7 +143,7 @@ fn commits(
             let Some((sha, msg)) = row.split_once(' ') else {
                 continue;
             };
-            if !known.iter().any(|s| sha.starts_with(s))
+            if !known.iter().any(|s| sha.starts_with(s.as_str()))
                 && !token.is_match(msg)
                 && !msg.starts_with("Merge ")
                 && !msg.starts_with("Revert ")

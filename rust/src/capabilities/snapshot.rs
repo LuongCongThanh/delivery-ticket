@@ -1,5 +1,6 @@
 //! The text of a linked document (read through an MCP tool or given by the user) as the ticket's snapshot, recorded in
-//! `state.sources.<name>`. Run again with a newer read to see whether the document changed.
+//! `state.sources.<name>`. Run again with a newer read to see whether the document changed. A changed text goes to a
+//! file of its own: respec compares both versions, and a later bug needs the text the ticket was built on.
 use crate::{project::Ticket, scope, state::printable, workflow, Args, Output, Value};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -35,6 +36,24 @@ fn line_diff(before: &str, after: &str) -> Vec<String> {
     lines.extend(only_in(after, before, '+'));
     lines
 }
+/// `<dir><name>-<version>.md`, with the text's hash added when that file holds another text.
+fn versioned(dir: &str, name: &str, version: &str, text: &str, sha: &str) -> String {
+    let version: String = version
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let path = format!("{dir}{name}-{version}.md");
+    match fs::read_to_string(&path) {
+        Ok(other) if normalise(&other) != text => format!("{dir}{name}-{version}-{}.md", &sha[..8]),
+        _ => path,
+    }
+}
 
 pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     let (name, from) = (a.get("name"), a.get("from"));
@@ -58,15 +77,15 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     let given = Some(a.get("version"))
         .filter(|v| !v.is_empty())
         .map(String::from);
-    let snapshot = saved["snapshot"].as_str().map_or_else(
-        || format!("{}sources/{name}.md", scope::directories(cfg, key)[1]),
-        String::from,
-    );
-    let file = Path::new(&snapshot);
+    let dir = format!("{}sources/", scope::directories(cfg, key)[1]);
+    let mut snapshot = saved["snapshot"]
+        .as_str()
+        .map_or_else(|| format!("{dir}{name}.md"), String::from);
     let mut lines = vec![];
     let mut changed = true;
-    if file.exists() {
-        let before = fs::read_to_string(file).map_err(|e| format!("{snapshot}: {e}"))?;
+    let exists = Path::new(&snapshot).exists();
+    if exists {
+        let before = fs::read_to_string(&snapshot).map_err(|e| format!("{snapshot}: {e}"))?;
         let diff = line_diff(&normalise(&before), &text);
         changed = !diff.is_empty();
         let or = |v: &Option<String>, other: &str| v.clone().unwrap_or_else(|| other.into());
@@ -90,9 +109,14 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     if a.has("check") {
         return Ok((changed.into(), lines.join("\n")));
     }
+    let sha = format!("{:x}", Sha256::digest(&text));
+    if exists && changed {
+        let version = given.as_deref().unwrap_or(&sha[..12]);
+        snapshot = versioned(&dir, name, version, &text, &sha);
+    }
+    let file = Path::new(&snapshot);
     fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     fs::write(file, &text).map_err(|e| format!("{snapshot}: {e}"))?;
-    let sha = format!("{:x}", Sha256::digest(&text));
     let mut entry = if saved.is_object() { saved } else { json!({}) };
     let kind = match (a.get("kind"), entry["kind"].as_str()) {
         ("", saved) => saved.unwrap_or("file").to_string(),
@@ -104,7 +128,10 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     }
     let version = given
         .map(Value::from)
-        .or_else(|| entry.get("version").filter(|v| !v.is_null()).cloned())
+        .or_else(|| {
+            let old = entry.get("version").filter(|v| !v.is_null());
+            old.filter(|_| !(exists && changed)).cloned()
+        })
         .unwrap_or_else(|| sha[..12].into());
     let shown = printable(&version);
     entry["version"] = version;

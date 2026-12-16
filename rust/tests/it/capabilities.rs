@@ -391,6 +391,22 @@ fn save_snapshot() {
         "saved again",
         &["--name", "spec", "--from", "tmp/spec.md", "--version", "8"],
     );
+    // Respec compares the two versions, so the old text stays.
+    let sources = ".delivery/proj-1/sources";
+    assert!(p
+        .read(&format!("{sources}/spec.md"))
+        .contains("AC1: total\n"));
+    // Another text under the same version, and a text without a version, replace nothing either.
+    p.write("tmp/other.md", "AC1: other\n");
+    let other = ["--name", "spec", "--from", "tmp/other.md", "--version", "8"];
+    p.dt(&keyed("save-snapshot", &other)).code(0);
+    assert!(p.read(&format!("{sources}/spec-8.md")).contains("with VAT"));
+    p.dt(&keyed(
+        "save-snapshot",
+        &["--name", "spec", "--from", "tmp/spec.md", "--version", "8"],
+    ))
+    .code(0)
+    .has("SAVED .delivery/proj-1/sources/spec-8.md");
     save("defaults", &["--name", "design", "--from", "tmp/spec.md"]);
     save("bad name", &["--name", "bad name", "--from", "tmp/spec.md"]);
     save("no file", &["--name", "spec", "--from", "tmp/none.md"]);

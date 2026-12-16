@@ -33,7 +33,7 @@ Off → `slice-gate` runs `commands.testFiles` on the tests named after the chan
 
 ## Steps it adds
 
-- **Code:** each slice gate runs the related tests. A red test outside the ticket's files that also fails on the base branch is pre-existing: report it, do not fix it.
+- **Code:** each slice gate runs the related tests. A red test outside the ticket's ACs → `phases/3-code.md` → *Inside a slice*.
 - A shared file with many dependants selects many tests; that is the cost of the change, not a reason to narrow the selection.
 
 ## Command

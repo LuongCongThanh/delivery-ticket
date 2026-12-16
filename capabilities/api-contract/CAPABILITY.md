@@ -22,7 +22,7 @@ On when the project consumes an API with an OpenAPI / Swagger document (a file i
 ## Steps it adds
 
 - **Spec (phase 1, sources):** pick the path regex of the ticket's endpoints (`^/orders(/|$)`), then `<dt> check-contract --key <KEY> --pattern '<regex>' --accept`, and `<dt> check-source-fingerprint --key <KEY> --update`. Spec section 3 names each endpoint with the fields the ACs use; a field the AC needs and the contract lacks → spec question or external request, never a guess.
-- **Source check** (`reference/source-check.md`, at G1, G2, resume): `<dt> check-contract --key <KEY>`. `CONTRACT SAME` → nothing. `CONTRACT CHANGED` → show the changed fields to the user: a change the ticket depends on → respec (delta loop); a change outside what the ticket uses → the user agrees, then `--accept` to move the saved version.
+- **Source check** (`reference/source-check.md`): `<dt> check-contract --key <KEY>`. `CONTRACT SAME` → nothing. `CONTRACT CHANGED` → respec, which runs `--accept` once the user has approved.
 - **Code:** request / response types and mocks follow the saved contract; never invent a field.
 
 ## Command

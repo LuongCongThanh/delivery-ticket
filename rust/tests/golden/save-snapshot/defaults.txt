@@ -34,7 +34,7 @@ AC1: total with VAT
       "kind": "confluence",
       "url": "https://wiki/x",
       "version": "8",
-      "snapshot": ".delivery/proj-1/sources/spec.md",
+      "snapshot": ".delivery/proj-1/sources/spec-8.md",
       "sha256": "b8c041d69bff84138d914bc213d4c5e1abb1cf4aaf3fabef7dbee7a520c3bf36",
       "fetchedAt": "<time>"
     },

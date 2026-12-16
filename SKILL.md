@@ -66,7 +66,7 @@ After phase 1 creates the state, every phase change goes through `<dt> transitio
 
 ## Source check
 
-At the start of every run and right before the commit, compare the remote version of each `state.sources` entry with the stored one, reading version metadata only (calls per source type: `reference/source-check.md`).
+At the start of every run and right before the commit, compare the remote version of each `state.sources` entry with the stored one, reading version metadata only (calls per source type, and which changes count: `reference/source-check.md`).
 
 - Changed → `<dt> set-state --set respecFrom=<current phase>`, then `<dt> transition-state --to respec --next "fetch and diff changed sources" --reason "source version changed"`. Already in respec → keep `respecFrom`; respec takes the newer version in.
 - Same → continue silently.

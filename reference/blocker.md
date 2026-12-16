@@ -4,8 +4,8 @@ Read when a test or probe shows that something outside this project stops an AC:
 
 1. Keep the test as strict as the AC.
 2. Write the request from `templates/external-request.md` into report section 3 *External requests*, in the language its readers use.
-3. Add the complete blocker `reference/state.md` → `blocked[]` defines (`recheck`, `decision`, `resumePhase` included); `check-state` rejects an incomplete one.
-4. Ask the user, then store the answer in spec section 5 (`<dt> spec-decision`):
+3. Ask the user: **wait**, **continue** or **WIP commit**, with a recommendation. A sub-agent returns the blocker's other fields under *Needs user* and stops here; the main session asks.
+4. Store the answer in spec section 5 (`<dt> spec-decision`) and the complete blocker in `state.blocked` (`reference/state.md` → `blocked[]`), `decision` = the answer (`wait | continue | wip-commit`). Then:
 
 | Answer | Then |
 | --- | --- |

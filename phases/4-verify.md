@@ -10,7 +10,7 @@ Follow SKILL.md → *Sub-agents* for delegation. If test-real ran, continue in t
    <dt> slice-gate --key <KEY> --label verify --trace
    ```
 
-   It runs lint, typecheck (capability `scoped-typecheck` splits errors into ticket-caused and pre-existing), the ticket's tests, the ticket's E2E specs, and every enabled capability check, and writes a short summary per command to `.delivery/<key>/logs/gate/verify/`. Ticket-caused red → back to phase 3 rules, fix, run again. Pre-existing red → report section 5.
+   It runs lint, typecheck (capability `scoped-typecheck` splits errors into ticket-caused and pre-existing), the ticket's tests, the ticket's E2E specs, and every enabled capability check, and writes a short summary per command to `.delivery/<key>/logs/gate/verify/`. Ticket-caused red → back to phase 3 rules, fix, run again. A red test outside the ticket's ACs → `phases/3-code.md` → *Inside a slice*. Pre-existing lint or type errors → report section 5.
 2. **Record** (capability `e2e`): run the ticket's E2E specs once with the evidence settings of `capabilities/e2e/CAPABILITY.md`. With `evidence.media: false`, record no screenshots or video: the run's text result is the evidence. Real-API evidence is test-real's green run; record nothing again unless its code changed after that run.
 3. **Collect:**
 

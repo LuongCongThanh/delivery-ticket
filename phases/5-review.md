@@ -33,7 +33,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
 
    Save each report to `.delivery/<key>/logs/review-standards.md` / `review-spec.md`.
 4. **Verify** findings that would change code: open the cited lines yourself before acting; reviewers can be wrong.
-5. **Fix loop: stick to the ACs, at most 2 rounds.** No finding changes code → no rounds. Round 1 applies every verified `fix` / `revert` as one batch, then runs the round check once; round 2 handles only what round 1 left red or broke. Still open after round 2 → report it and put it to the user at G2 (fix now / follow-up). One sub-agent runs every round, continued for round 2.
+5. **Fix loop: stick to the ACs, at most 2 rounds.** No finding changes code → no rounds. Round 1 applies every verified `fix` / `revert` as one batch, then runs the round check once; round 2 handles only what round 1 left red or broke. Still open after round 2 → report it and put it to the user at G2 (fix now / follow-up).
    - fix: hard standard violations in the diff; implementation that contradicts an AC or the contract; missing or weak tests for an AC.
    - revert: scope creep the agent added on its own (no AC, no user request), unless a project rule forces it on a line the ticket changed.
    - report only: smells, pre-existing issues, points for the product owner or another team. Ask before reverting anything in `state.userRequested`.

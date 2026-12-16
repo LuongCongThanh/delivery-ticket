@@ -20,8 +20,6 @@ One command drives a ticket through a closed loop. Each run reads the state, exe
 3. Read each file listed by `READ` once. Follow the agent adapter for questions and delegation, the shared rules for every phase, and the resume instructions before continuing the phase.
 4. *Source check* (below), then start from `next`. A `[phase]` argument overrides `phase`, never an unanswered gate.
 
-Messages to the user and ticket documents are written in the config's `language` (default `vi`); terms from `GLOSSARY.md`, ids, file names and commands stay as they are.
-
 ## Loop
 
 ```
@@ -34,31 +32,31 @@ source changed ──→ enter or continue respec ──⛔GΔ──→ reopened
 
 `test-real` exists only when the `real-api` capability is on (`capabilities/real-api/PHASE.md`).
 
-| # | Phase | Read | Companion skill | Output |
-| --- | --- | --- | --- | --- |
-| 1 | spec | `phases/1-spec.md`; bug → `phases/1-bug.md` | `grilling` + `domain-modeling` for real gaps; `research` for outside facts; bug: `diagnosing-bugs` | `<KEY>-spec.md` |
-| — | respec | `phases/respec.md` | `grilling` for new gaps | AC delta, impact map, ⛔GΔ |
-| 2 | plan | `phases/2-plan.md` | `codebase-design` for a new module; `prototype` when G1 picks it | `<KEY>-plan.md` (lite: spec section 6), slices, ⛔G1 |
-| 3 | code | `phases/3-code.md` | `tdd` | every slice green |
-| — | test-real | `capabilities/real-api/PHASE.md` | `diagnosing-bugs` when red | real-API tests green or blocker |
-| 4 | verify | `phases/4-verify.md` | — | final check, `evidence/<KEY>/` |
-| 5 | review | `phases/5-review.md` | `code-review` | findings fixed or reported, ⛔G2 |
-| 6 | ship | `phases/6-ship.md` | `pr` when the project ships through PRs | the ticket commit |
-| 7 | done | `phases/7-done.md` | `writing-for-agents` | retro note, pushed, final report |
+| Phase | Output |
+| --- | --- |
+| spec | `<KEY>-spec.md` |
+| respec | AC delta, impact map, ⛔GΔ |
+| plan | `<KEY>-plan.md` (lite: spec section 6), slices, ⛔G1 |
+| code | every slice green |
+| test-real | real-API tests green or blocker |
+| verify | final check, `evidence/<KEY>/` |
+| review | findings fixed or reported, ⛔G2 |
+| ship | the ticket commit |
+| done | retro note, pushed, final report |
 
-Companion skills come from `mattpocock-skills`; `reference/companion-skills.md` maps them and says what to do when one is missing.
+`start-run` and `transition-state` print the phase's file as a `READ` line (`phases/<n>-<phase>.md`; a bug's spec phase: `phases/1-bug.md`). The phase file names the companion skills it uses; one is missing → `reference/companion-skills.md`.
 
 ## Mode
 
-**lite** when all hold: ≤ 3 ACs; no new screen, route, user flow or endpoint; no data migration; no permanent write on a shared environment. Otherwise **full**. `--lite` / `--full` overrides. Phase 1 proposes the mode; G1 confirms it. Lite uses one slice, a spec with the plan in section 6 and a report. Gates and review still apply. Follow the *Sub-agents* table for delegation.
+**lite** when all hold: ≤ 3 ACs; no new screen, route, user flow or endpoint; no data migration; no permanent write on a shared environment. Otherwise **full**. `--lite` / `--full` overrides. Phase 1 proposes the mode; G1 confirms it. Lite uses one slice, a spec with the plan in section 6 and a report. Gates and review still apply.
 
 ## Capabilities
 
-Optional modules listed in `reference/capabilities.md`, switched on in `delivery.config.json` → `capabilities` at onboarding. A phase step that names a capability runs only when it is on; a capability that is off is never read.
+Optional modules listed in `reference/capabilities.md`, switched on in `delivery.config.json` → `capabilities` at onboarding. A phase step that names a capability runs only when it is on; the file of one that is off stays unread.
 
 ## State
 
-`.delivery/<key>/state.json`, committed with the ticket (schema: `reference/state.md`; read it in phase 1 and whenever you write a field for the first time). Files are the memory; session context is temporary.
+`.delivery/<key>/state.json`, committed with the ticket (schema: `reference/state.md`; read it in phase 1 and whenever you write a field for the first time).
 
 After phase 1 creates the state, every phase change goes through `<dt> transition-state --key <KEY> --to <phase> --next "<one action>" --reason "<criterion met / gate>"`. It rejects skipped phases, missing gates, open slices and a ship without a commit; never edit `phase` by hand. Other fields: `<dt> set-state`.
 

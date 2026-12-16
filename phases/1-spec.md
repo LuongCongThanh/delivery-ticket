@@ -21,13 +21,7 @@ Steps 1–2 run in **one sub-agent** when the agent has them (SKILL.md → *Sub-
 4. **Code map.** One sub-agent (a read-only explorer when the agent has one): for each AC, which file today renders or calls the thing the AC changes (file paths only). Their content is read in phase 3, slice by slice.
 5. **Classify each AC** by owner: `local` (this project's code changes), `display` (this project only shows data another service starts returning), `external` (another team or service does all of it; this project verifies). When another service owns a computation, this project never recomputes it.
 6. **Mode.** Apply SKILL.md → *Mode* (an explicit `--lite` / `--full` wins). Store `state.mode`; G1 confirms it.
-7. **Gaps.** Answer every doubt from the sources first (ticket, linked docs, API contract, mockup notes, existing code, the project glossary and ADRs), then from the **default answers** below. Only what neither settles becomes an open question. A default answer is a section 5 row with source `default: <rule>` and its evidence; G1 shows it in the summary table, where the user can overturn it.
-   - **Newer source wins.** Behaviour and wording: the main spec's latest version over a quote in another document over the mockup. Data format: the API contract over the mockup. Look: the mockup.
-   - **Shipped behaviour stands.** An AC sentence unchanged since an earlier delivery keeps the behaviour that delivery shipped and its section 5 answer; cite it.
-   - **Sibling answers carry over.** A point already decided for another ticket of the same epic or component takes that answer: search `docs/tickets/*/*-spec.md` section 5.
-   - **Owner's output is the owner's.** In a payload or file another service builds, a difference from the spec wording is a note for that team in report section 3, never a blocker: the test asserts what the AC states and nothing more.
-   - **An AC's own lines follow the project rules.** Code that renders or triggers what an AC states is in scope even when it predates the ticket; rule breaks on other lines stay report-only.
-   - **Narrowest style fix.** A style AC changes only the component on the reported path and only the elements and states the AC or design names.
+7. **Gaps.** Answer every doubt from the sources first (ticket, linked docs, API contract, mockup notes, existing code, the project glossary and ADRs), then from the *Default answers* below. Only what neither settles becomes an open question. A default answer is a section 5 row with source `default: <rule>` and its evidence; G1 shows it in the summary table, where the user can overturn it.
 
    A question only the product owner, design or another team can settle gets a G1 recommendation the build follows, and a row in `docs/tickets/<KEY>/<KEY>-gap.md` (`templates/gap.md`). Their answers go to its *Answers* table and to the section 5 row they change.
 
@@ -35,6 +29,15 @@ Steps 1–2 run in **one sub-agent** when the agent has them (SKILL.md → *Sub-
 8. **Record decisions in one place.** Every question, settled by the sources or answered by the user, gets one row in spec section 5 with answer and source, written with `<dt> spec-decision` (`--q Qn --decision … --source …`, or `--add "<row>"`); the reasoning behind an answer goes to `state.notes`.
 9. **Domain terms and long-lived decisions** with the `domain-modeling` companion skill (its ADR criteria apply): new business terms → the project glossary (`glossaryPath`); a decision that outlives this ticket → an ADR proposal for G1, written only once approved. Propose one only when no existing source states it; a business rule a test can check gets a test instead. Skip when nothing is new.
 10. **Write `docs/tickets/<KEY>/<KEY>-spec.md`** from `templates/spec.md`. Run `<dt> check-source-fingerprint --key <KEY> --update` after every snapshot is saved, then `<dt> transition-state --key <KEY> --to plan --next "phase 2: plan AC tests and slices" --reason "spec digest complete"` and go straight on to phase 2 (no clear point: the plan reuses the code map in context).
+
+## Default answers
+
+- **Newer source wins.** Behaviour and wording: the main spec's latest version over a quote in another document over the mockup. Data format: the API contract over the mockup. Look: the mockup.
+- **Shipped behaviour stands.** An AC sentence unchanged since an earlier delivery keeps the behaviour that delivery shipped and its section 5 answer; cite it.
+- **Sibling answers carry over.** A point already decided for another ticket of the same epic or component takes that answer: search `docs/tickets/*/*-spec.md` section 5.
+- **Owner's output is the owner's.** In a payload or file another service builds, a difference from the spec wording is a note for that team in report section 3, never a blocker: the test asserts what the AC states and nothing more.
+- **An AC's own lines follow the project rules.** Code that renders or triggers what an AC states is in scope even when it predates the ticket; rule breaks on other lines stay report-only.
+- **Narrowest style fix.** A style AC changes only the component on the reported path and only the elements and states the AC or design names.
 
 ## Done when
 

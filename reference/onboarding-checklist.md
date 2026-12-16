@@ -74,4 +74,4 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 
 ## Capability signals
 
-Every *Detected by* cell of `reference/capabilities.md`.
+*When it applies* in each `capabilities/<name>/CAPABILITY.md`.

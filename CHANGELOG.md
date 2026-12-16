@@ -13,6 +13,12 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - `install.sh` and `install.ps1` download `dt` for this machine and verify its checksum, or build it with cargo when there is no release.
 - CI runs the Rust checks on three systems; a `v*` tag builds and publishes the six release binaries.
 
+### Changed: shorter instructions
+
+- `SKILL.md`: the phase table keeps phase and output; `dt` prints the file to read, and the phase file names its companion skills. The language rule lives in `reference/rules.md` only.
+- `reference/capabilities.md`: one table (phases, command, when off). Detection lives in each `CAPABILITY.md`; the source-skill column is in `docs/DESIGN.md`.
+- `phases/1-spec.md`: the default answers have their own section. The list of user-owned state fields lives in `reference/sub-agent.md`.
+
 ### Fixed
 
 - **Shipping with `one-commit`:** `check-ship`, `start-run` and `check-ac-trace` follow a ticket commit through an amend or rebase by its author date (`state.commits[].date`, now the full `%aI` date), so phase 7 no longer ends in `SHIP RED`; `start-run` prints `COMMIT MOVED`. The pushed commit now holds `phase: done`. Entries with only a day behave as before.

@@ -51,7 +51,8 @@
 - `blocked[]`: `ac`, `summary`, `since`, `request`, `recheck` (exit 0 = fixed), `decision` (`wait | continue | wip-commit`), `resumePhase` (`spec | plan | code | test-real | verify | review`). `check-state` rejects an incomplete item.
 - `approvedMutations` / `devRecords` (capability `real-api`): writes approved at G1 / writes made.
 - `approvedLargeFiles`: paths over `evidence.maxFileMB` the user agreed to commit; `check-staged` passes them.
-- `userRequested`, `acceptedPreexisting`, `acceptedRedTests`, `approvedLargeFiles`, `gates`, `approvedMutations`: user-owned; only the main session writes them, after the user's answer. `acceptedPreexisting` entries ending in `/` keep a whole folder; never staged.
+- User-owned fields (listed in `reference/sub-agent.md`) are written after the user's answer.
+- `acceptedPreexisting`: files of other work, never staged; an entry ending in `/` keeps a whole folder.
 - `notes`: the reasoning behind each spec section 5 answer, keyed by its id, read only when the answer is challenged; and what a sub-agent found for an open *needs user* item, keyed by AC or test id.
 - `next`: the one concrete next action, rewritten after every step.
 - `commits[]`: `{ sha, date, note? }`; `date` is the full author date (`git log -1 --format=%aI`), `note` records a WIP commit or a hook bypass the user ran. An amend or rebase changes the sha and keeps the date: `start-run` then prints `COMMIT MOVED <old> -> <new>`; use `<new>` in git commands and leave the entry.

@@ -2,7 +2,7 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
-## Unreleased
+## 0.1.1 (2026-12-16)
 
 ### Changed: Rust only, no Node.js
 

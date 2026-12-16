@@ -1,0 +1,10 @@
+$ dt start-run --key PROJ-1
+exit 0
+--- stdout
+DT <prefix>
+AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT
+COMPANION UNVERIFIED: no skill folder found for agent unknown
+READ <skill>/reference/rules.md
+NO STATE for PROJ-1: phase 1 (story → 1-spec, bug → 1-bug)
+READ <skill>/phases/1-spec.md
+--- stderr

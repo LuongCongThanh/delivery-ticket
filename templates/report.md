@@ -44,7 +44,7 @@ Evidence index: `evidence/<KEY>/INDEX.md`. Look first: <folders or files>.
 
 ### 4.4 Scope
 
-`check-scope.mjs` result: shared files changed (why, consumers tested), unplanned files removed.
+`check-scope` result: shared files changed (why, consumers tested), unplanned files removed.
 
 ### 4.5 Requested changes
 

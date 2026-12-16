@@ -1,6 +1,6 @@
 # Companion skills
 
-From `mattpocock/skills` (`https://github.com/mattpocock/skills`), always the author's latest, installed for every agent with `npx skills` (`install.mjs --companions`). Invoke each by the name the agent adapter gives, once per phase unless the phase loops.
+From `mattpocock/skills` (`https://github.com/mattpocock/skills`), always the author's latest. `<dt> install --companions` installs and updates them for every agent, by Git; a collection already managed by `npx skills` stays with npx (ADR 0009). Invoke each by the name the agent adapter gives, once per phase unless the phase loops.
 
 | Skill | Phase | Use |
 | --- | --- | --- |
@@ -21,16 +21,16 @@ The glossary those skills call `GLOSSARY.md` is the project's `glossaryPath`.
 
 ## Check
 
-`start-run.mjs` checks that every skill in the table is installed for the agent running. A missing one prints `COMPANION MISSING <name>`.
+`start-run` checks that every skill in the table is installed for the agent running. A missing one prints `COMPANION MISSING <name>`.
 
 ## Missing skill
 
-1. Update the collection for this agent (`node <skill>/scripts/install.mjs --companions`), then ask the user to restart the session if the agent loads skills only at start.
+1. Update the collection for this agent (`<dt> install --companions` prints the plan; add `--apply` after the user approves), then ask the user to restart the session if the agent loads skills only at start.
 2. Still missing → the author renamed or removed it. Name it to the user, say which phase needs it, and stop that phase; propose the replacement when a new skill in the collection covers the same use. Never run the phase without it.
 
 ## New skills
 
-After an update, `install.mjs --companions` lists skills in the collection that are neither in the table above nor under *Reviewed, not used* (`NEW IN COLLECTION …`). For each, propose the phase where it fits and why. Approved → add it to the table; rejected → add it to *Reviewed, not used* with the date, so it is not proposed again. Either way a skill change: CHANGELOG entry.
+After an update, `<dt> install --companions` lists skills in the collection that are neither in the table above nor under *Reviewed, not used* (`NEW IN COLLECTION …`). For each, propose the phase where it fits and why. Approved → add it to the table; rejected → add it to *Reviewed, not used* with the date, so it is not proposed again. Either way a skill change: CHANGELOG entry.
 
 ## Reviewed, not used
 

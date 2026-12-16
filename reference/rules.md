@@ -1,17 +1,23 @@
 # Rules (all phases)
 
+## Commands
+
+- `<dt>` is the prefix on the `DT` line that `start-run` printed (a sub-agent finds the line in its prompt): `<dt> check-state --key <KEY>`. Run it from the project root; PowerShell calls a quoted path with `&`. `<skill>` is the folder that holds `reference/`.
+- An example without `--key` still needs `--key <KEY>`; only `test-titles` takes none.
+- Keep that one prefix for the whole run. A red check or a refused write is a result: fix its cause, then run the same command again.
+
 ## Scope
 
 - **Scope = the ACs + what the user asks.** Change code only where an AC or the ticket's API contract requires it. A mockup shows how an AC looks; a mockup element with no AC is a G1 question. Lines that render or trigger an AC's outcome are the ticket's, old or new, and so are lint / type errors on lines the ticket changes. Other pre-existing issues go to the report.
 - **The user can widen scope.** A change the user asks for is done: record it in `state.userRequested` and the report section *Requested changes*, test it like an AC change, and keep it through review.
-- **Plan = the file list.** A file the ticket needs but the plan does not name → add it to its AC's plan row first. `check-scope.mjs` flags changed files that are neither planned, user-requested nor ticket plumbing (tests of planned files, ticket docs, `.delivery/<key>/`, `evidence/<KEY>/`, glossary, ADRs).
+- **Plan = the file list.** A file the ticket needs but the plan does not name → add it to its AC's plan row first. `check-scope` flags changed files that are neither planned, user-requested nor ticket plumbing (tests of planned files, ticket docs, `.delivery/<key>/`, `evidence/<KEY>/`, glossary, ADRs).
 - **Shared code** (the config's `sharedPaths`: code other features import) changes only with G1 approval, keeps the old behaviour as the default, and runs its consumers' tests.
 
 ## One home per kind of knowledge
 
 | Knowledge | Home |
 | --- | --- |
-| Ticket decisions | spec section 5 (`spec-decision.mjs`) |
+| Ticket decisions | spec section 5 (`<dt> spec-decision`) |
 | Long-lived decisions | ADR in the project's ADR folder, via `domain-modeling` |
 | Domain terms | the project glossary (`glossaryPath`, default `GLOSSARY.md`) |
 | How to build | plan (lite: spec section 6) |
@@ -21,7 +27,7 @@
 
 ## Docs
 
-- `docs/tickets/<KEY>/<KEY>-{spec,plan,report}.md` from `templates/` (lite: no plan), in the config's `language`, concise, never a translation of the ticket. Size caps: spec ≤ 8 KB, plan ≤ 8 KB, report ≤ 10 KB (`check-report.mjs` and `check-ac-trace.mjs` fail above them).
+- `docs/tickets/<KEY>/<KEY>-{spec,plan,report}.md` from `templates/` (lite: no plan), in the config's `language`, concise, never a translation of the ticket. Size caps: spec ≤ 8 KB, plan ≤ 8 KB, report ≤ 10 KB (`check-report` and `check-ac-trace` fail above them).
 - When they apply: `<KEY>-gap.md` (questions for the product owner, design or another team; written in the language those readers use), `<KEY>-ui-gap.md` (mockup vs built, capability `design-assets`).
 - Commit messages follow the project's convention (config `git.commitFormat`), in English unless the config says otherwise.
 
@@ -34,7 +40,7 @@
 
 Invoking this skill is the request to run tests, in phases 3–5, and only for the code the ticket edits:
 
-- Unit / component tests: the files `slice-gate.mjs` selects (capability `related-tests`, or the project's naming rule). No folder or module sweep, no coverage run unless the user asks.
+- Unit / component tests: the files `slice-gate` selects (capability `related-tests`, or the project's naming rule). No folder or module sweep, no coverage run unless the user asks.
 - E2E (capability `e2e`): the ticket's changed specs; real-API tests (capability `real-api`): the TCs of its ACs.
 - A red test outside the ticket's ACs is pre-existing once proven red on HEAD (`phases/3-code.md` → *Inside a slice*): one report line, then move on.
 - Never weaken or delete an assertion to make a test pass. Source wrong → fix the source; test outdated → update it and say why in the report.
@@ -48,7 +54,7 @@ An external dependency (backend defect, missing data, another team's work, an un
 
 Every request re-sends the whole context, so a turn late in a session costs several times one at its start.
 
-- State fields: `set-state.mjs --key <KEY> --set <path>=<value> --push <path>=<value>`, several in one call; it writes atomically and undoes a write that breaks `check-state.mjs`. Phases: `transition-state.mjs`. Decisions: `spec-decision.mjs`. Markdown docs: the agent's file-edit tool (inline shell strings lose backticks and backslashes).
+- State fields: `<dt> set-state --key <KEY> --set <path>=<value> --push <path>=<value>`, several in one call; it writes atomically and undoes a write that breaks `check-state`. Phases: `<dt> transition-state`. Decisions: `<dt> spec-decision`. Markdown docs: the agent's file-edit tool (inline shell strings lose backticks and backslashes).
 - Long output goes to a log file under `.delivery/<key>/logs/` and only its summary is printed; run commands as the phase files write them. Pass → summary line; fail → the failing block, then more of the log with a search or a ranged read.
 - Logs under `.delivery/<key>/` are committed: keep them short (summaries, failing blocks), never full raw output.
 - Keep tokens, secrets, `.env` values and full JSON payloads out of output, state and logs.

@@ -2,7 +2,7 @@
 
 Read in phase 2 when writing `.delivery/<key>/test-design.json`.
 
-Each AC to deliver has `id`, `traits`, `layers`, `techniques`, `techniqueChecks`, and `cases` (observable outcomes, never implementation steps). `check-test-design.mjs` validates the trait consequences, the technique data, and agreement with the plan test table; it ignores layers whose capability is off.
+Each AC to deliver has `id`, `traits`, `layers`, `techniques`, `techniqueChecks`, and `cases` (observable outcomes, never implementation steps). `check-test-design` validates the trait consequences, the technique data, and agreement with the plan test table; it ignores layers whose capability is off.
 
 `traits` name what **this project must prove**, not every behaviour the ticket mentions: an `external` AC is `backend-dependent`, and `business-rule` only when this project implements the rule. Vocabulary (the rule engine's): `business-rule`, `numeric-boundary`, `validation`, `multi-condition`, `workflow`, `endpoint-change`, `ui-change`, `user-flow`, `backend-dependent`, `layout-change`, `screen-or-modal`, `form-or-modal`.
 

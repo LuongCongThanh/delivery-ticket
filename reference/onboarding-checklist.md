@@ -1,6 +1,6 @@
 # Onboarding checklist
 
-What `onboard.mjs --scan` looks for. Each row: where to look, what decides *use / adapt / create*, and where the result goes in `delivery.config.json`.
+What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use / adapt / create*, and where the result goes in `delivery.config.json`.
 
 ## Agent instructions
 

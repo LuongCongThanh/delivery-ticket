@@ -11,10 +11,10 @@
 
    Write nothing else now: no gotcha, no rule, no skill edit. Exception: a user correction of *how to work* goes to the agent's memory when the agent has one.
 3. **Retro due?** Count the `## ` entries in the retro queue. Count ≥ config `retro.every` (default 7) → after the push, tell the user a retro is due and run `reference/retro.md` when they agree (a gate of its own).
-4. **Fold and push.** Stage the retro queue and any report edit by explicit path, `check-staged.mjs --key <KEY>`, then commit per `state.pushMode`: `one-commit` and still unpushed → `git commit --amend --no-edit` (hooks run again); otherwise a new ticket commit `add retro note`. Then:
+4. **Fold and push.** Stage the retro queue and any report edit by explicit path, `<dt> check-staged --key <KEY>`, then commit per `state.pushMode`: `one-commit` and still unpushed → `git commit --amend --no-edit` (hooks run again); otherwise a new ticket commit `add retro note`. Then:
 
    ```bash
-   node <skill>/scripts/check-ship.mjs --key <KEY>
+   <dt> check-ship --key <KEY>
    ```
 
    `SHIP OK` → `git push origin <branch>` (and the PR step of phase 6 when `git.flow` is `pr`); update the sha in `state.commits`. A `FAIL commits` line → show the user the listed commits and push only after they decide. Push rejected → `git pull --no-rebase origin <branch>`; conflicts → resolve hunk by hunk by the intent of each side, keep both behaviours unless they contradict, ask the user when they do; finish the merge, run the slice check on the conflicted files, push.

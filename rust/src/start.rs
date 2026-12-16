@@ -1,0 +1,269 @@
+use crate::{
+    agent, config, fingerprint, read_line, skill_root,
+    state::{self, items, printable, text},
+    workflow::phase_file,
+    Args, Output, Ticket, Value,
+};
+use chrono::{DateTime, SecondsFormat, Utc};
+use std::{path::Path, process::Command};
+
+fn git(args: &[&str]) -> Option<String> {
+    let result = Command::new("git").args(args).output().ok()?;
+    result
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&result.stdout).trim().into())
+}
+fn history(s: &Value, key: &str, errors: &mut Vec<String>) {
+    let stale: Vec<_> = items(&s["commits"])
+        .iter()
+        .filter_map(|c| c["sha"].as_str())
+        .filter(|sha| {
+            !sha.is_empty() && git(&["merge-base", "--is-ancestor", sha, "HEAD"]).is_none()
+        })
+        .collect();
+    let pattern = format!(
+        "{}([^A-Za-z0-9-]|$)",
+        regex::escape(key).replace("\\-", "-").replace("\\#", "#")
+    );
+    if !stale.is_empty() {
+        let log = git(&[
+            "log",
+            "-E",
+            &format!("--grep={pattern}"),
+            "--format=%h %s",
+            "-5",
+            "HEAD",
+        ])
+        .unwrap_or_default();
+        let list = if log.is_empty() {
+            "none".into()
+        } else {
+            log.lines().collect::<Vec<_>>().join(" | ")
+        };
+        errors.push(format!(
+            "COMMITS STALE {} not on HEAD (history rewritten); {key} commits on HEAD: {list}",
+            stale.join(", ")
+        ));
+    }
+    if matches!(text(&s["phase"]), "spec" | "plan" | "g1") {
+        if let Some(branch) = s["branch"].as_str().filter(|b| !b.is_empty()) {
+            let remote = format!("origin/{branch}");
+            if let Some(log) = git(&[
+                "log",
+                "-E",
+                &format!("--grep=^{pattern}"),
+                "--format=%h",
+                "-5",
+                &remote,
+            ])
+            .filter(|l| !l.is_empty())
+            {
+                errors.push(format!(
+                    "STATE MISMATCH phase {} but {key} commits are on {remote}: {}",
+                    text(&s["phase"]),
+                    log.lines().collect::<Vec<_>>().join(", ")
+                ));
+            }
+        }
+    }
+}
+fn source_line(s: &Value) -> Option<String> {
+    let sources = s["sources"].as_object()?;
+    let mut parts = vec![];
+    for (name, source) in sources {
+        let version = if !source.is_object() {
+            Some(printable(source))
+        } else if !source["version"].is_null() {
+            Some(printable(&source["version"]))
+        } else if !source["updated"].is_null() {
+            Some(printable(&source["updated"]))
+        } else if let Some(sha) = source["sha256"].as_str() {
+            Some(sha.chars().take(12).collect())
+        } else {
+            source["fetchedAt"].as_str().map(String::from)
+        };
+        parts.push(match version.filter(|v| !v.is_empty()) {
+            Some(v) => format!("{name} {v}"),
+            None => name.clone(),
+        });
+    }
+    (!parts.is_empty()).then(|| format!("SOURCES {}", parts.join(" · ")))
+}
+
+// why: updating the skill leaves an installed binary behind, and an old binary must not apply old rules to new text.
+fn check_release(root: &Path, exe: &str) -> Result<(), String> {
+    let file = root.join("SKILL.md");
+    let skill = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let own = env!("CARGO_PKG_VERSION");
+    match agent::frontmatter(&skill, "version") {
+        Some(skill) if skill != own => Err(format!(
+            "dt {own} does not match skill {skill}: run the skill's install script again to replace {exe}"
+        )),
+        _ => Ok(()),
+    }
+}
+
+pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
+    let agent = if a.get("agent").is_empty() {
+        agent::detect()
+    } else if agent::AGENTS.contains(&a.get("agent")) {
+        a.get("agent").into()
+    } else {
+        return Err("--agent must be one of claude | codex | copilot".into());
+    };
+    let root = skill_root()?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = exe.display().to_string().replace('\\', "/");
+    check_release(&root, &exe)?;
+    let command = format!("DT \"{exe}\"");
+    let read = |s: &str| read_line(&root, s);
+    let Some(cfg) = config else {
+        return Ok((
+            0,
+            format!(
+                "{command}\nNO CONFIG delivery.config.json: onboard this project first\n{}",
+                read("reference/onboarding.md")
+            ),
+        ));
+    };
+    let problems = config::problems(&cfg)?;
+    let mut red = !problems.is_empty();
+    let mut out = vec![command];
+    out.extend(problems.iter().map(|s| format!("CONFIG INVALID {s}")));
+    if agent == "unknown" {
+        out.push("AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT".into())
+    } else {
+        out.push(format!("AGENT {agent}"));
+        out.push(read(&format!("reference/agents/{agent}.md")));
+    }
+    let found = agent::companions(&root, &cfg, &agent, &agent::home()?, Path::new(""))?;
+    let missing = !found.unverified && !found.missing.is_empty();
+    out.extend(found.lines);
+    red |= missing;
+    out.push(read("reference/rules.md"));
+    let mut ticket = Ticket::load(key, &cfg)?;
+    if ticket.data.is_null() {
+        out.push(format!(
+            "NO STATE for {key}: phase 1 (story → 1-spec, bug → 1-bug)"
+        ));
+        out.push(read("phases/1-spec.md"));
+        if missing {
+            out.push(read("reference/companion-skills.md"))
+        }
+        return Ok((red.into(), out.join("\n")));
+    }
+    let now = Utc::now();
+    let marked = agent::mark(
+        &mut ticket.data,
+        &agent,
+        &now.to_rfc3339_opts(SecondsFormat::Millis, true),
+    )?;
+    let s = &ticket.data;
+    let phase = text(&s["phase"]);
+    let issues = state::problems(s, "", cfg["capabilities"]["real-api"]["enabled"] == true);
+    let mut errors: Vec<_> = issues.iter().map(|e| format!("FAIL state: {e}")).collect();
+    let branch = match s["branch"].as_str().filter(|b| !b.is_empty()) {
+        None => "BRANCH not set yet (phase 1 step 0)".into(),
+        Some(expected) => {
+            let actual = git(&["branch", "--show-current"]).unwrap_or_default();
+            if expected == actual {
+                format!("BRANCH OK {actual}")
+            } else {
+                red = true;
+                format!(
+                    "BRANCH RED: on {}, state.branch is {expected}",
+                    if actual.is_empty() {
+                        "(detached)"
+                    } else {
+                        &actual
+                    }
+                )
+            }
+        }
+    };
+    history(s, key, &mut errors);
+    let slice = if phase == "code" && state::present(&s["currentSlice"]) {
+        format!(" slice {}", text(&s["currentSlice"]))
+    } else {
+        String::new()
+    };
+    out.push(format!(
+        "PHASE {phase} ({}){slice} | next: {}",
+        s["mode"].as_str().unwrap_or("mode not set"),
+        s["next"].as_str().unwrap_or("-")
+    ));
+    if !items(&s["blocked"]).is_empty() {
+        out.push(format!(
+            "BLOCKED {}",
+            items(&s["blocked"])
+                .iter()
+                .map(|x| x["ac"].as_str().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    }
+    let mut open = false;
+    for slice in items(&s["slices"]).iter().filter(|s| s["status"] == "code") {
+        open = true;
+        let age = match slice["startedAt"].as_str() {
+            None => "start time unknown".into(),
+            Some(ts) => {
+                let mins = DateTime::parse_from_rfc3339(ts)
+                    .map(|t| {
+                        ((now.timestamp_millis() - t.timestamp_millis()) as f64 / 60000.)
+                            .round()
+                            .to_string()
+                    })
+                    .unwrap_or_else(|_| "NaN".into());
+                format!("started {mins} min ago")
+            }
+        };
+        out.push(format!("SLICE OPEN {} ({age}): check for a sub-agent still working on it before starting another",text(&slice["id"])));
+    }
+    out.push(
+        if issues.is_empty() {
+            "STATE OK"
+        } else {
+            "STATE RED"
+        }
+        .into(),
+    );
+    out.push(branch);
+    out.push(if agent::session().is_some() {
+        format!(
+            "SESSION recorded ({} sessions)",
+            items(&s["sessions"]).len()
+        )
+    } else {
+        "WARN no session id from the agent: session not recorded".into()
+    });
+    if ticket
+        .file
+        .with_file_name("source-fingerprints.json")
+        .exists()
+    {
+        let (code, result) = fingerprint::run(&ticket, false)?;
+        red |= code != 0;
+        let mut lines = result.lines();
+        if let Some(last) = lines.next_back() {
+            out.push(last.into())
+        }
+        errors.extend(lines.map(String::from));
+    }
+    if let Some(line) = source_line(s) {
+        out.push(line)
+    }
+    red |= !errors.is_empty();
+    if red || open || matches!(phase, "respec" | "blocked" | "g1" | "g2" | "done") {
+        out.push(read("reference/resume.md"))
+    }
+    if let Some(file) = phase_file(phase, s["type"] == "bug").filter(|_| phase != "done") {
+        out.push(read(file))
+    }
+    out.extend(errors);
+    if marked {
+        ticket.save()?
+    }
+    Ok((red.into(), out.join("\n")))
+}

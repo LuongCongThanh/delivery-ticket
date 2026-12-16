@@ -1,5 +1,7 @@
 # Design: delivering-tickets v0.1.0
 
+A record of the original design. Its scripts were JavaScript; they are now commands of the Rust executable `dt` ([ADR 0007](adr/0007-rust-cli-for-ticket-delivery.md), [developer guide](../rust/README.md)), hooks run a pinned `dt` ([ADR 0008](adr/0008-distribute-dt-and-cache-project-hooks.md)) and companions install by Git ([ADR 0009](adr/0009-support-git-and-npx-for-companions.md)). Where this text differs, those and `SKILL.md` hold.
+
 The agreed design of this skill, settled with the user in a grilling session on 2026-12-14. Terms: `GLOSSARY.md`. Hard-to-reverse decisions: `docs/adr/`. A new session continues from *Build order* below.
 
 ## Origin
@@ -40,13 +42,13 @@ A plugin copy of the collection next to the npx copies (`mattpocock-skills@…` 
 ```text
 1 spec (bug: 1-bug) → 2 plan → ⛔G1 → 3 code (slices, TDD) → [test-real*] → 4 verify → 5 review (2 axes) → ⛔G2 → 6 ship → 7 done
 any phase ──(ticket source changed)──→ respec ──⛔GΔ──→ reopened slices / phases
-any phase ──(external dependency)──→ blocked
+spec through review or respec ──(user chooses wait)──→ blocked
 ```
 
 - `*` test-real exists only when the `real-api` capability is on.
 - Dropped from the source skill: `1c recheck`, token metrics.
 - `blocked-be` becomes `blocked` (any external dependency); its BE-specific parts belong to `real-api`.
-- **Mode:** lite when ≤ 3 ACs, no new screen / route / user flow / endpoint, no data migration; otherwise full. `--lite` / `--full` overrides; phase 1 proposes, G1 confirms. Lite = spec with the plan in section 6 + report, one slice, no sub-agents; gates and review still apply.
+- **Mode:** follow the [mode criteria](../SKILL.md#mode) and [delegation table](../SKILL.md#sub-agents). Phase 1 proposes the mode and G1 confirms it.
 - **Ticket sources:** Jira (MCP), GitHub issue (`gh`), or a markdown file / pasted text. Changes detected by hashing snapshots, so every source type works.
 - **Gates** G1, GΔ, G2 as in the source skill; **checks** are scripts. Clear points as in the source skill.
 

@@ -39,14 +39,14 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
    | 5 review | `code-review` on `git diff <delta.base> -- <delta.files>`; spec = the changed AC rows and their section 7 rows |
    | 6 ship | stage the delta files and docs |
 
-9. Update `state.sources`, run `check-source-fingerprint.mjs --key <KEY> --update`, transition from `respec` to the target with the table outcome as `--reason`, then clear `respecFrom`. `transition-state.mjs` clears `delta` at `ship → done`.
+9. Update `state.sources`, run `<dt> check-source-fingerprint --key <KEY> --update`, transition from `respec` to the target with the table outcome as `--reason`, then clear `respecFrom`. `transition-state` clears `delta` at `ship → done`.
 
 ## Test rules for a changed AC
 
 - Change the test to the new AC text **first**, see it fail, then change the code.
 - Removed AC → delete its tests and the code that only served it (check nothing else uses it).
 - Weaken or delete an assertion only when a new AC line requires it; quote that line in the report.
-- `check-ac-trace.mjs` passes again (in the delta loop it also searches the commits in `state.commits`; do not pass `--since`).
+- `check-ac-trace` passes again (in the delta loop it also searches the commits in `state.commits`; do not pass `--since`).
 
 ## Done when
 

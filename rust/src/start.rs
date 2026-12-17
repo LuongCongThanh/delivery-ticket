@@ -263,11 +263,6 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     let mut red = !problems.is_empty();
     let mut out = vec![command];
     out.extend(problems.iter().map(|s| format!("CONFIG INVALID {s}")));
-    if config::command(&cfg, "testExclude").is_none() {
-        if let Some((runner, option)) = crate::onboard::exclude_option() {
-            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it a test the user accepted red still turns the slice check red"))
-        }
-    }
     if agent == "unknown" {
         out.push("AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT".into())
     } else {
@@ -312,6 +307,16 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
         &now.to_rfc3339_opts(SecondsFormat::Millis, true),
     )?;
     let s = &ticket.data;
+    // Planned E2E tests have a TC id and are left out by commands.e2eExclude; others need testExclude.
+    let unit_accepted = items(&s["acceptedRedTests"])
+        .iter()
+        .filter_map(|t| t["id"].as_str())
+        .any(|id| !id.starts_with("TC-"));
+    if unit_accepted && config::command(&cfg, "testExclude").is_none() {
+        if let Some((runner, option)) = crate::onboard::exclude_option() {
+            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it the tests in state.acceptedRedTests still turn the slice check red"))
+        }
+    }
     let phase = text(&s["phase"]);
     let issues = state::problems(s, "", cfg["capabilities"]["real-api"]["enabled"] == true);
     let mut errors: Vec<_> = issues.iter().map(|e| format!("FAIL state: {e}")).collect();

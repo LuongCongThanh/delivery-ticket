@@ -36,6 +36,7 @@ pub fn own_path() -> Result<String, String> {
     Ok(exe.display().to_string().replace('\\', "/"))
 }
 /// Fill `{dt}`, `{skill}` and `{files}`. A pinned project copy of `dt` has no skill folder, so `{skill}` then stays.
+/// `{exclude}` is dropped: only the slice check fills it (`gate::with_exclude`).
 pub fn fill(command: &str, files: &[String]) -> Result<String, String> {
     let mut command = command.to_string();
     if command.contains("{dt}") {
@@ -46,7 +47,9 @@ pub fn fill(command: &str, files: &[String]) -> Result<String, String> {
             command = command.replace("{skill}", &root.to_string_lossy().replace('\\', "/"));
         }
     }
-    Ok(command.replace("{files}", &quote(files)))
+    Ok(command
+        .replace("{files}", &quote(files))
+        .replace("{exclude}", ""))
 }
 
 fn shell(command: &str) -> Command {

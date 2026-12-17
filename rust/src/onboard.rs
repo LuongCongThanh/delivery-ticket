@@ -388,7 +388,7 @@ fn package() -> Package {
     }
 }
 /// The test runner of the project in the current folder and the `commands.testExclude` that leaves out the tests
-/// the user accepted red. Its placeholders: `{pattern}` (ids joined with `|`), `{patternOr}` (joined with ` or `).
+/// the user accepted red. Its placeholders: `gate::exclude`.
 pub fn exclude_option() -> Option<(&'static str, &'static str)> {
     let deps = package().deps;
     let has = |name: &str| deps.iter().any(|d| d == name);
@@ -401,7 +401,7 @@ pub fn exclude_option() -> Option<(&'static str, &'static str)> {
     {
         Some(("pytest", r#"-k "not ({patternOr})""#))
     } else if Path::new("go.mod").exists() {
-        Some(("go", r#"-skip "{pattern}""#))
+        Some(("go", r#"-skip "{patternGo}""#))
     } else {
         None
     }

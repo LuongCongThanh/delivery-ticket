@@ -40,10 +40,10 @@
         "format": { "type": "string" },
         "typecheck": { "type": "string" },
         "test": { "type": "string" },
-        "testFiles": { "type": "string" },
-        "testExclude": { "type": "string", "description": "Added to the unit test command to leave out the tests in state.acceptedRedTests; {pattern} is a regular expression of their ids (Jest, Vitest, Go), {patternOr} the ids joined with ' or ' (pytest -k: test names only). onboard --scan proposes one." },
+        "testFiles": { "type": "string", "description": "Runs the given test files: {files}; {exclude} places the testExclude option (default: at the end)." },
+        "testExclude": { "type": "string", "description": "Added to the unit test command to leave out the tests in state.acceptedRedTests; {pattern} is a regular expression of their ids (Jest, Vitest), {patternGo} the same with _ for spaces (Go subtests), {patternOr} the ids joined with ' or ' (pytest -k: test names only). onboard --scan proposes one; {exclude} in testFiles places it." },
         "e2e": { "type": "string" },
-        "e2eSpecs": { "type": "string" },
+        "e2eSpecs": { "type": "string", "description": "Runs the given E2E specs: {specs}; {exclude} places the e2eExclude option (default: at the end)." },
         "e2eExclude": { "type": "string", "description": "Added to commands.e2eSpecs to leave out the accepted red E2E tests; {pattern} and {patternOr} as in testExclude." },
         "dev": { "type": "string" }
       },

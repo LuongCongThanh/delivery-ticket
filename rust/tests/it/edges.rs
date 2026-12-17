@@ -386,6 +386,16 @@ fn start_run_suggests_what_the_project_still_lacks() {
 
     p.write("pytest.ini", "[pytest]\n");
     p.write(".delivery/hooks/dt.lock", "version 0.0.1\nrepo x\n");
+    // A runner alone is no reason: nothing is accepted red yet, or only planned E2E tests.
+    p.write(
+        STATE,
+        state(json!({"phase":"code","acceptedRedTests":[{"id":"TC-A-001"}]})),
+    );
+    p.dt(&run).lacks(suggest);
+    p.write(
+        STATE,
+        state(json!({"phase":"code","acceptedRedTests":[{"id":"old_rounding"}]})),
+    );
     p.dt(&run)
         .has(r#"CONFIG SUGGEST commands.testExclude (pytest): -k "not ({patternOr})""#)
         .has("HOOKS of this project run dt 0.0.1")
@@ -413,7 +423,7 @@ fn onboarding_proposes_the_exclusion_of_each_test_runner() {
         ),
         (
             vec![("go.mod", "module x\n")],
-            r#"COMMAND testExclude: -skip "{pattern}" (go, guess, confirm)"#,
+            r#"COMMAND testExclude: -skip "{patternGo}" (go, guess, confirm)"#,
         ),
     ] {
         Project::bare(&files).dt(&["onboard", "--scan"]).has(line);

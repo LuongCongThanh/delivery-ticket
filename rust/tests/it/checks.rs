@@ -1373,6 +1373,67 @@ fn pytest_gets_the_accepted_ids_joined_with_or() {
 }
 
 #[test]
+fn the_exclusion_goes_where_the_project_puts_it() {
+    let accepted = state(json!({"acceptedRedTests":[{"id":"old rounding"}]}));
+    let gate = ["--label", "it-placed", "--files", "src/discount.js"];
+    let mut config = json!({"commands":{"testFiles":"echo unit {exclude} {files}","testExclude":"-t \"^(?!.*({pattern}))\""}});
+    let p = project(config.clone(), &[]);
+    p.write("src/discount.test.js", "import './discount'");
+    p.write(STATE, &accepted);
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let first = gate_log("it-placed", "tests")
+        .lines()
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(
+        first.starts_with("$ echo unit -t \"^(?!.*(old rounding))\" ")
+            && first.contains("discount.test.js"),
+        "{first}"
+    );
+
+    // Nothing accepted: the placeholder goes away.
+    p.write(STATE, state(json!({})));
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let first = gate_log("it-placed", "tests")
+        .lines()
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(
+        !first.contains("{exclude}") && !first.contains("-t"),
+        "{first}"
+    );
+
+    // Go names a subtest with _ for each space.
+    config["commands"] =
+        json!({"testFiles":"echo unit {files}","testExclude":"-skip \"{patternGo}\""});
+    p.write("delivery.config.json", pretty(&config));
+    p.write(STATE, &accepted);
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-placed", "tests");
+    assert!(
+        log.lines()
+            .next()
+            .unwrap()
+            .ends_with(" -skip \"old_rounding\""),
+        "{log}"
+    );
+
+    // The skill's own selector is found however the project spaces it.
+    config["commands"]["testExclude"] = json!("-t \"^(?!.*({pattern}))\"");
+    config["capabilities"] =
+        json!({"related-tests":{"enabled":true,"tool":"{dt}   related-tests --run {files}"}});
+    p.write("delivery.config.json", pretty(&config));
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-placed", "tests");
+    assert!(
+        log.contains("--exclude") && log.contains("(old rounding)"),
+        "{log}"
+    );
+}
+
+#[test]
 fn related_tests_checks_the_ids_it_is_given() {
     let config = json!({"commands":{"testFiles":"echo RAN {files}","testExclude":"-t \"^(?!.*({pattern}))\""}});
     let p = project(config, &[]);

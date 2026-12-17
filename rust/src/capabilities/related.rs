@@ -257,7 +257,10 @@ pub fn run(cfg: &Value, a: &Args, usage: &str) -> Output {
         .filter(|id| !id.is_empty())
         .collect();
     let exclude_suffix = gate::exclude(cfg, "testExclude", &ids)?;
-    let code = shell::inherit(&(shell::fill(command, &tests)? + &exclude_suffix))?;
+    let code = shell::inherit(&shell::fill(
+        &gate::with_exclude(command, &exclude_suffix),
+        &tests,
+    )?)?;
     Ok((u8::try_from(code).unwrap_or(1), String::new()))
 }
 

@@ -77,7 +77,7 @@ enum Step {
 }
 /// The option that leaves out the tests the user accepted red, or nothing. `name`: the command that holds it.
 /// `{pattern}` is a regular expression of the ids (Jest, Vitest, Go, Playwright), `{patternOr}` the ids joined with
-/// ` or ` (`pytest -k`).
+/// ` or ` (`pytest -k`), `{patternGo}` the regular expression with `_` for spaces (Go subtest names).
 pub fn exclude(cfg: &Value, name: &str, ids: &[&str]) -> Result<String, String> {
     let Some(option) = config::command(cfg, name).filter(|_| !ids.is_empty()) else {
         return Ok(String::new());
@@ -108,8 +108,18 @@ pub fn exclude(cfg: &Value, name: &str, ids: &[&str]) -> Result<String, String> 
         " {}",
         shell::fill(option, &[])?
             .replace("{patternOr}", &ids.join(" or "))
+            .replace("{patternGo}", &pattern.join("|").replace(' ', "_"))
             .replace("{pattern}", &pattern.join("|"))
     ))
+}
+/// The command with the exclusion option where the project wrote `{exclude}`, or at its end: an option after
+/// `{files} | tee log` would go to `tee`.
+pub fn with_exclude(command: &str, suffix: &str) -> String {
+    if command.contains("{exclude}") {
+        command.replace("{exclude}", suffix.trim_start())
+    } else {
+        format!("{command}{suffix}")
+    }
 }
 /// Changed specs left out of `--specs`, sorted by the plan.
 #[derive(Default)]
@@ -251,13 +261,15 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     }
     if !files.is_empty() && !related.is_empty() {
         // The skill's own selector runs commands.testFiles itself: it gets the ids, checked above.
-        let runs_own_selector = related.contains("{dt} related-tests");
+        let runs_own_selector = Regex::new(r#"^\s*"?(\{dt\}|dt(\.exe)?)"?\s+related-tests(\s|$)"#)
+            .unwrap()
+            .is_match(related);
         let suffix = if runs_own_selector && !exclude_suffix.is_empty() {
             format!(" --exclude {}", quote(&[accepted.join("|")]))
         } else {
             exclude_suffix.clone()
         };
-        add(&mut result, "tests", fill(related)? + &suffix)
+        add(&mut result, "tests", fill(&with_exclude(related, &suffix))?)
     } else {
         let selected = tests(cfg, &files)?;
         if selected.is_empty() {
@@ -288,7 +300,7 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             add(
                 &mut result,
                 "tests",
-                shell::fill(cmd("testFiles"), &selected)? + &exclude_suffix,
+                shell::fill(&with_exclude(cmd("testFiles"), &exclude_suffix), &selected)?,
             )
         }
     }
@@ -299,11 +311,11 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             "commands.e2eSpecs is not configured".into(),
         ))
     } else if !specs.is_empty() {
-        let command = fill(cmd("e2eSpecs"))?.replace("{specs}", &quote(&specs));
+        let command = with_exclude(cmd("e2eSpecs"), &exclude(cfg, "e2eExclude", &accepted)?);
         add(
             &mut result,
             "e2e",
-            command + &exclude(cfg, "e2eExclude", &accepted)?,
+            fill(&command)?.replace("{specs}", &quote(&specs)),
         );
     }
     let Missed {

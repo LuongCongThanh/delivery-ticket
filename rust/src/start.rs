@@ -219,6 +219,17 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     out.extend(found.lines);
     red |= missing;
     out.push(read("reference/rules.md"));
+    // why: the agent may run this skill instead of the project's own one; the project's rules must reach it anyway.
+    match config::string(&cfg, "/paths/overlay") {
+        "" => {}
+        file if Path::new(file).is_file() => out.push(format!(
+            "READ {file} (the project's rules on top of this flow; they win where the two differ)"
+        )),
+        file => {
+            red = true;
+            out.push(format!("CONFIG INVALID paths.overlay: {file} not found"))
+        }
+    }
     out.extend(strays(&cfg, key));
     // why: hooks that run an older dt apply its old rules at commit (ADR 0008); only the user moves the pin.
     out.extend(crate::update::pin_note(Path::new(".")));

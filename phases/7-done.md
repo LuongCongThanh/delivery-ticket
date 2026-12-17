@@ -17,7 +17,7 @@
    <dt> check-ship --key <KEY>
    ```
 
-   `SHIP OK` → `git push origin <branch>` (and the PR step of phase 6 when `git.flow` is `pr`). The sha in `state.commits` stays as recorded; `dt` follows it through the amend by its author date. A `FAIL commits` line → show the user the listed commits and push only after they decide. Push rejected → `git pull --no-rebase origin <branch>`; conflicts → resolve hunk by hunk by the intent of each side, keep both behaviours unless they contradict, ask the user when they do; finish the merge, run the slice check on the conflicted files, push.
+   `SHIP OK` → `git push origin <branch>` (and the PR step of phase 6 when `git.flow` is `pr`). The sha in `state.commits` stays as recorded; `dt` follows it through the amend by its author date. A `FAIL commits` line → show the user the listed commits and push only after they decide. Push rejected → take in the remote branch the way config `git.pushRejected` says: `merge` (default) → `git pull --no-rebase origin <branch>`; `rebase` → `git fetch origin` then `git rebase origin/<branch>`. Conflicts → resolve hunk by hunk by the intent of each side, keep both behaviours unless they contradict, ask the user when they do; finish the merge or rebase, run the slice check on the conflicted files, push.
 5. **Tell the user:** branch, commit sha (`git rev-parse HEAD`), report path, evidence index path, per-AC result, open external requests, shared-environment data created, retro due or not. State plainly what was not verified.
 
 ## Done when

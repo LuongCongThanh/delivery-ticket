@@ -23,6 +23,8 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - `onboard --scan` and `start-run` propose `commands.testExclude` for the detected runner (Jest, Vitest, pytest, Go) while it is missing.
 - `start-run` prints `HOOKS of this project run dt <version>` with the upgrade command when the project's hooks pin an older `dt`; the pin still moves only with `install-hooks --upgrade --write`.
 - CI installs pytest and runs a real pytest exclusion on the three systems.
+- Config `paths.overlay`: a file of the project's own rules, such as a project skill that runs this one. `start-run` prints `READ <file>` in every phase, so the rules apply even when the agent starts this skill directly; a missing file is `CONFIG INVALID`.
+- Config `git.pushRejected` (`merge`, default, or `rebase`): how phase 7 takes in the remote branch after a rejected push.
 
 ## 0.2.1 (2026-12-16)
 

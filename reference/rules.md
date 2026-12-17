@@ -27,6 +27,7 @@
 | How to build | plan (lite: spec section 6) |
 | Results | report (latest result per section, overwritten) |
 | Project traps | `docs/delivery/gotchas/` (config `paths.gotchas`) |
+| Project rules that change the flow | one overlay file (config `paths.overlay`), e.g. a project skill; it wins where it differs |
 | Machine-checkable rules | a test, script, lint rule or guard |
 
 ## Docs

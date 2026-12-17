@@ -26,6 +26,7 @@
         "exemptSubjectPattern": { "type": "string", "format": "regex", "description": "Subjects git tools generate, exempt from commitFormat." },
         "commitLanguage": { "type": "string" },
         "flow": { "type": "string", "enum": ["push", "pr"] },
+        "pushRejected": { "type": "string", "enum": ["merge", "rebase"], "description": "How phase 7 takes in a rejected push: merge (git pull --no-rebase) or rebase onto the remote branch." },
         "environments": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Branch → environment it deploys to." }
       }
     },
@@ -95,7 +96,8 @@
         "retroQueue": { "type": "string" },
         "adr": { "type": "string" },
         "hooks": { "type": "string", "description": "Where install-hooks copies the hook scripts (project-owned)." },
-        "onboarding": { "type": "string" }
+        "onboarding": { "type": "string" },
+        "overlay": { "type": "string", "description": "A file of the project's own rules on top of the flow, e.g. a project skill's SKILL.md; start-run tells the agent to read it in every phase, and it wins where the two differ." }
       }
     },
     "glossaryPath": { "type": "string" },

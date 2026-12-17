@@ -422,3 +422,40 @@ fn onboarding_proposes_the_exclusion_of_each_test_runner() {
         .dt(&["onboard", "--scan"])
         .lacks("COMMAND testExclude");
 }
+
+#[test]
+fn start_run_points_to_the_project_overlay() {
+    let run = ["start-run", "--key", "PROJ-1", "--agent", "codex"];
+    let overlay = ".agents/skills/delivering-tickets-demo/SKILL.md";
+    let p = ticket(
+        json!({"paths":{"overlay":overlay}}),
+        json!({"phase":"code"}),
+    );
+    p.dt(&run).code(1).line(&format!(
+        "CONFIG INVALID paths.overlay: {overlay} not found"
+    ));
+    p.write(overlay, "# demo rules\n");
+    p.dt(&run).lacks("CONFIG INVALID").has(&format!(
+        "READ {overlay} (the project's rules on top of this flow; they win where the two differ)"
+    ));
+    // Before the ticket has state, phase 1 needs the rules too.
+    std::fs::remove_file(p.path(STATE)).unwrap();
+    p.dt(&run)
+        .has("NO STATE for PROJ-1")
+        .has(&format!("READ {overlay}"));
+}
+
+#[test]
+fn push_rejected_takes_merge_or_rebase_only() {
+    let run = ["start-run", "--key", "PROJ-1", "--agent", "codex"];
+    let p = ticket(
+        json!({"git":{"pushRejected":"rebase"}}),
+        json!({"phase":"code"}),
+    );
+    p.dt(&run).lacks("CONFIG INVALID");
+    p.write(
+        "delivery.config.json",
+        pretty(&json!({"git":{"pushRejected":"squash"}})),
+    );
+    p.dt(&run).code(1).has("CONFIG INVALID git.pushRejected");
+}

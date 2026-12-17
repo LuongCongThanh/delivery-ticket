@@ -2,6 +2,12 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.2.3 (2026-12-17)
+
+### Fixed
+
+- **`onboard --verify`** reported `commands.testExclude` and `commands.e2eExclude` as commands that are not on PATH (`FAIL command testExclude: -t not on PATH`). They are options the slice check adds to `commands.testFiles` and `commands.e2eSpecs`: they now show as `OK option …`, or `FAIL option …` when the command they belong to is not set.
+
 ## 0.2.2 (2026-12-17)
 
 ### Fixed

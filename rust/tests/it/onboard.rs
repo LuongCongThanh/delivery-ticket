@@ -83,7 +83,8 @@ fn write_blocks() {
 
 #[test]
 fn verify_is_green_only_when_everything_is_in_place() {
-    let config = json!({"agents":["claude"],"commands":{"test":"npm run unit","lintFiles":"{dt} related-tests {files}"},
+    let config = json!({"agents":["claude"],"commands":{"test":"npm run unit","lintFiles":"{dt} related-tests {files}",
+        "testFiles":"npm run unit -- {files}","testExclude":"-t \"^(?!.*({pattern}))\"","e2eExclude":"--grep-invert \"{pattern}\""},
         "capabilities":{"boundaries":{"enabled":true,"check":"{dt} check-boundaries"},"i18n":{"enabled":false,"check":"nope"}}});
     let p = Project::new(
         config.clone(),
@@ -97,9 +98,14 @@ fn verify_is_green_only_when_everything_is_in_place() {
         .line("OK command test (script unit)")
         .line("OK command lintFiles (dt related-tests)")
         .line("OK capability boundaries check (dt check-boundaries)")
+        .line("OK option testExclude (added to commands.testFiles)")
+        .line("FAIL option e2eExclude: commands.e2eSpecs is not set, so nothing uses it")
         .line("FAIL hook file .delivery/hooks/dt.sh missing (install-hooks --write)")
         .line("FAIL block claude CLAUDE.md: file missing (onboard --write-blocks)")
         .lacks("i18n");
+    let mut config = config;
+    config["commands"]["e2eSpecs"] = json!("npm run unit -- {specs}");
+    p.write("delivery.config.json", pretty(&config));
     dt(&["install-hooks", "--write"]).code(0);
     dt(&["onboard", "--write-blocks", "--create"]).code(0);
     p.write("docs/delivery/onboarding.md", "x");

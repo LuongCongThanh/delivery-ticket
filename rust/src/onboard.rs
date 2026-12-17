@@ -821,8 +821,20 @@ fn verify(cfg: Option<Value>) -> Output {
             Err(why) => (false, format!("{name}{separator}{why}")),
         })
     };
+    // why: these hold an option the slice check adds to another command; on their own they do not run.
+    let options = [("testExclude", "testFiles"), ("e2eExclude", "e2eSpecs")];
+    let mut option_checks = vec![];
     for (name, value) in cfg["commands"].as_object().into_iter().flatten() {
-        command(format!("command {name}"), ": ", word(value))
+        match options.iter().find(|(option, _)| option == name) {
+            Some((_, target)) => option_checks.push(match config::command(&cfg, target) {
+                Some(_) => (true, format!("option {name} (added to commands.{target})")),
+                None => (
+                    false,
+                    format!("option {name}: commands.{target} is not set, so nothing uses it"),
+                ),
+            }),
+            None => command(format!("command {name}"), ": ", word(value)),
+        }
     }
     for (name, capability) in cfg["capabilities"].as_object().into_iter().flatten() {
         if capability["enabled"] == true && !word(&capability["check"]).is_empty() {
@@ -833,6 +845,7 @@ fn verify(cfg: Option<Value>) -> Output {
             )
         }
     }
+    checks.extend(option_checks);
     checks.extend(install_hooks::verify(&cfg)?);
     for agent in config::strings(&cfg, "/agents") {
         let file = agent_file(agent).map_or("?", |(file, _)| file);

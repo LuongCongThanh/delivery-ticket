@@ -269,6 +269,11 @@ fn normalize(p: &Project, text: &str) -> String {
             .replace(&posix(from), to);
     }
     s = s.replace(tmp.trim_end_matches('/'), "<tmp>");
+    // A gate is dated on the day it is approved; yesterday, when midnight passed since.
+    let now = chrono::Utc::now();
+    for day in [now, now - chrono::Duration::days(1)] {
+        s = s.replace(&format!("\": \"{}\"", day.format("%F")), "\": \"<today>\"");
+    }
     for (pattern, to) in [
         (r#"(?m)^DT ".*"$"#, "DT <prefix>"),
         (r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", "<time>"),

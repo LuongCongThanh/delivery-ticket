@@ -1199,3 +1199,258 @@ fn slice_gate_stops_a_command_at_its_time_limit() {
     .has("RED   lint");
     assert!(gate_log("it-slow", "lint").ends_with("Command timed out"));
 }
+
+#[test]
+fn a_gate_without_files_still_tests_what_the_ticket_committed() {
+    let p = project(
+        json!({"commands":{"testFiles":"echo FAIL {files}&& exit 1"}}),
+        &[],
+    );
+    p.write("src/discount.js", "edited");
+    let sha = p.commit("PROJ-1: WIP");
+    p.write(STATE, state(json!({"commits":[{"sha":sha,"note":"WIP"}]})));
+    p.dt(&args("slice-gate", &["--label", "it-wip"]))
+        .code(1)
+        .has("RED   tests")
+        .has("src/discount.test.js");
+}
+
+#[test]
+fn verify_names_the_e2e_specs_it_was_not_given() {
+    let p = project(gate_config(), &[]);
+    p.write("e2e/a.spec.ts", "x");
+    p.write("e2e/b.spec.ts", "x");
+    p.write("e2e/helpers.ts", "x");
+    // Its own temporary folder: another test reads the logs of the label "verify".
+    let tmp = p.path(".git").display().to_string();
+    let env = [("TEMP", &tmp[..]), ("TMP", &tmp), ("TMPDIR", &tmp)];
+    let gate = |label: &str, specs: &[&str]| {
+        let rest = [&["--label", label], specs].concat();
+        p.dt_env(&args("slice-gate", &rest), &env)
+    };
+    let note = "SKIP  e2e — changed specs not run, pass them with --specs: ";
+    for label in ["verify", "review-r1"] {
+        gate(label, &[]).line(&format!("{note}e2e/a.spec.ts, e2e/b.spec.ts"));
+    }
+    gate("verify", &["--specs", "e2e/a.spec.ts"])
+        .has("GREEN e2e")
+        .line(&format!("{note}e2e/b.spec.ts"));
+    gate("verify", &["--specs", "e2e/a.spec.ts,e2e/b.spec.ts"]).lacks(note);
+    gate("it-slice-specs", &[]).lacks(note);
+}
+
+#[test]
+fn verify_is_red_for_a_planned_e2e_spec_it_was_not_given() {
+    let plan = "## 2. Tests per AC\n\n| AC | Unit / component | E2E | Visual | Real API |\n| --- | --- | --- | --- | --- |\n| AC01 | — | TC-A-001 | TC-A-002 | TC-A-003 |\n";
+    let mut config = gate_config();
+    config["capabilities"]["e2e"]["enabled"] = json!(false);
+    let p = project(config, &[("docs/tickets/PROJ-1/PROJ-1-plan.md", plan)]);
+    p.write("e2e/shown.spec.ts", "test('TC-A-001: total')");
+    p.write("e2e/visual.spec.ts", "test('TC-A-002: layout')");
+    p.write("e2e/real.spec.ts", "test('TC-A-003: live')");
+    p.write("e2e/other.spec.ts", "test('TC-A-0010: not planned')");
+    let tmp = p.path(".git").display().to_string();
+    let env = [("TEMP", &tmp[..]), ("TMP", &tmp), ("TMPDIR", &tmp)];
+    let gate = |specs: &[&str]| {
+        let rest = [&["--label", "verify"], specs].concat();
+        p.dt_env(&args("slice-gate", &rest), &env)
+    };
+    let red = "RED   e2e — changed specs the plan lists for E2E or Visual were not run, pass them with --specs: ";
+    gate(&[])
+        .code(1)
+        .line(&format!("{red}e2e/shown.spec.ts, e2e/visual.spec.ts"))
+        .line("SKIP  e2e — changed specs not run, pass them with --specs: e2e/other.spec.ts")
+        .lacks("real.spec.ts");
+    gate(&["--specs", "e2e/shown.spec.ts,e2e/visual.spec.ts"])
+        .has("GREEN e2e")
+        .lacks(red);
+    // Without a command to run them, a spec cannot be asked for.
+    let p2 = project(
+        json!({"commands":{"testFiles":"echo t {files}"}}),
+        &[("docs/tickets/PROJ-1/PROJ-1-plan.md", plan)],
+    );
+    p2.write("e2e/shown.spec.ts", "test('TC-A-001: total')");
+    p2.dt_env(&args("slice-gate", &["--label", "verify"]), &env)
+        .lacks(red);
+}
+
+#[test]
+fn an_accepted_red_unit_test_is_left_out_of_the_gate() {
+    let accepted = |id: &str| state(json!({"acceptedRedTests":[{"id":id}]}));
+    let gate = ["--label", "it-accepted", "--files", "src/discount.js"];
+    let mut config = json!({"commands":{"testFiles":"echo unit {files}","testExclude":"-t \"^(?!.*({pattern}))\""}});
+    let p = project(config.clone(), &[]);
+    p.write("src/discount.test.js", "import './discount'");
+    p.write(STATE, accepted("old rounding"));
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-accepted", "tests");
+    assert!(
+        log.lines()
+            .next()
+            .unwrap()
+            .ends_with(" -t \"^(?!.*(old rounding))\""),
+        "{log}"
+    );
+
+    // The skill's own selector runs commands.testFiles itself, so it gets the titles.
+    config["capabilities"] =
+        json!({"related-tests":{"enabled":true,"tool":"{dt} related-tests --run {files}"}});
+    p.write("delivery.config.json", pretty(&config));
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-accepted", "tests");
+    let ran = log.lines().find(|l| l.starts_with("unit ")).expect(&log);
+    assert!(ran.contains("(old rounding)"), "{log}");
+
+    config["capabilities"] = json!({});
+    config["commands"]["testExclude"] = json!("");
+    p.write("delivery.config.json", pretty(&config));
+    p.dt(&args("slice-gate", &gate))
+        .has("SKIP  accepted red tests — commands.testExclude is not configured");
+    p.write(STATE, accepted("TC-A-001"));
+    p.dt(&args("slice-gate", &gate)).lacks("testExclude");
+    p.write(STATE, accepted("costs $5"));
+    p.dt(&args("slice-gate", &gate))
+        .code(2)
+        .has("acceptedRedTests");
+}
+
+#[test]
+fn pytest_gets_the_accepted_ids_joined_with_or() {
+    let config = json!({"commands":{"testFiles":"echo unit {files}","testExclude":"-k \"not ({patternOr})\""}});
+    let p = project(config, &[]);
+    p.write("src/discount.test.js", "import './discount'");
+    p.write(
+        STATE,
+        state(json!({"acceptedRedTests":[{"id":"TC_A_001"},{"id":"old_rounding"}]})),
+    );
+    let gate = ["--label", "it-pytest", "--files", "src/discount.js"];
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-pytest", "tests");
+    assert!(
+        log.lines()
+            .next()
+            .unwrap()
+            .ends_with(" -k \"not (TC_A_001 or old_rounding)\""),
+        "{log}"
+    );
+}
+
+/// The Python that has pytest: `DT_TEST_PYTHON` (CI sets it, so a broken install fails the test), else `python` or
+/// `python3`; without one the test says it was skipped.
+fn pytest() -> Option<String> {
+    let works = |python: &String| {
+        std::process::Command::new(python)
+            .args(["-m", "pytest", "--version"])
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    if let Ok(python) = std::env::var("DT_TEST_PYTHON") {
+        assert!(works(&python), "DT_TEST_PYTHON={python} has no pytest");
+        return Some(python);
+    }
+    ["python", "python3"]
+        .map(String::from)
+        .into_iter()
+        .find(works)
+}
+
+#[test]
+fn a_real_pytest_run_leaves_out_the_accepted_red_test() {
+    let Some(python) = pytest() else {
+        eprintln!("SKIPPED: no Python with pytest (set DT_TEST_PYTHON)");
+        return;
+    };
+    let python = python.replace('\\', "/");
+    let config = json!({
+        "commands":{"testFiles":format!("\"{python}\" -m pytest -q -p no:cacheprovider {{files}}"),"testExclude":"-k \"not ({patternOr})\""}
+    });
+    let p = project(config, &[]);
+    p.write(
+        "tests/test_cart.py",
+        "def test_TC_A_001_rounding():\n    assert False\n\ndef test_TC_A_002_total():\n    assert True\n",
+    );
+    let gate = ["--label", "it-real-pytest", "--files", "tests/test_cart.py"];
+    // The fixture plan does not list this file, so scope stays red: only the tests step is asserted.
+    p.dt(&args("slice-gate", &gate)).has("RED   tests");
+    p.write(
+        STATE,
+        state(json!({"acceptedRedTests":[{"id":"TC_A_001"}]})),
+    );
+    p.dt(&args("slice-gate", &gate)).has("GREEN tests");
+    let log = gate_log("it-real-pytest", "tests");
+    assert!(log.contains("1 passed, 1 deselected"), "{log}");
+}
+
+#[test]
+fn a_blocker_the_user_decided_on_needs_no_pass_evidence() {
+    let p = project(json!({}), &[]);
+    p.write(
+        "evidence/PROJ-1/INDEX.md",
+        "| AC | Test | Kind | Result |\n| --- | --- | --- | --- |\n| AC01 | a | unit | PASS |\n",
+    );
+    for (decision, code) in [("continue", 0), ("wip-commit", 0), ("wait", 1)] {
+        p.write(
+            STATE,
+            state(json!({"phase":"review","blocked":[{"ac":"AC02","decision":decision}]})),
+        );
+        p.dt(&args("check-ac-trace", &[])).code(code);
+    }
+}
+
+#[test]
+fn check_ac_trace_finds_a_new_test_by_its_file_name() {
+    let spec = SPEC.replace("`src/discount.test.js`", "`nested.test.js`");
+    let p = project(json!({}), &[(SPEC_FILE, &spec)]);
+    p.dt(&args("check-ac-trace", &[]))
+        .code(1)
+        .has("test file nested.test.js does not exist");
+    p.write("src/deep/nested.test.js", "new, never added to git");
+    p.dt(&args("check-ac-trace", &[])).code(0);
+}
+
+#[test]
+fn a_bug_line_fixed_on_base_needs_no_test() {
+    let owner = "fixed on base";
+    for file in ["templates/spec.md", "phases/1-bug.md"] {
+        let text = std::fs::read_to_string(skill().join(file)).unwrap();
+        assert!(text.contains(&format!("{owner} (`<sha>`)")), "{file}");
+    }
+    let spec = SPEC
+        .replace("| local |", &format!("| {owner} (`abc1234`) |"))
+        .replace("`src/discount.test.js`: 10% over 100", "—");
+    let p = project(json!({}), &[(SPEC_FILE, &spec)]);
+    p.dt(&args("check-ac-trace", &[])).code(0);
+}
+
+#[test]
+fn token_shapes_of_each_service_are_caught() {
+    let p = project(json!({}), &[]);
+    let body = "Abcdefghij1234567890";
+    for prefix in [
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "github_pat_",
+        "glpat-",
+        "xoxb-123456789012-",
+        "xoxp-123456789012-",
+    ] {
+        p.write(
+            STATE,
+            state(json!({"notes":{"n":format!("found {prefix}{body}")}})),
+        );
+        p.git(&["add", "-A"]);
+        p.dt(&args("check-state", &[]))
+            .code(1)
+            .has("token-shaped value");
+        p.dt(&args("check-staged", &[]))
+            .code(1)
+            .has("token-shaped text");
+    }
+    for text in ["glpat-short", "the xoxb- prefix", "myghp_"] {
+        p.write(STATE, state(json!({"notes":{"n":text}})));
+        p.dt(&args("check-state", &[])).code(0);
+    }
+}

@@ -1,6 +1,7 @@
 use crate::{
-    config, scope,
+    config, docs, scope,
     shell::{self, quote},
+    ship,
     state::items,
     Args, Output, Value,
 };
@@ -69,9 +70,65 @@ fn unknown_tests(cfg: &Value, files: &[String]) -> Result<Vec<String>, String> {
 enum Step {
     Trace(bool),
     Run(String, String),
-    Skip(&'static str, &'static str),
-    Fail(String),
+    Skip(&'static str, String),
+    Fail(&'static str, String),
     Scope,
+}
+/// The option that leaves out the tests the user accepted red, or nothing. `name`: the command that holds it.
+pub fn exclude(cfg: &Value, name: &str, pattern: &str) -> Result<String, String> {
+    match config::command(cfg, name).filter(|_| !pattern.is_empty()) {
+        Some(option) => Ok(format!(
+            " {}",
+            shell::fill(option, &[])?
+                .replace(
+                    "{patternOr}",
+                    &pattern.split('|').collect::<Vec<_>>().join(" or ")
+                )
+                .replace("{pattern}", pattern)
+        )),
+        None => Ok(String::new()),
+    }
+}
+/// Changed specs left out of `--specs`: those with a test id from the plan's E2E or Visual column, and those with
+/// none. A spec with only real-API ids runs in phase test-real.
+fn missed_specs(
+    cfg: &Value,
+    key: &str,
+    files: &[String],
+    specs: &[String],
+) -> Result<(Vec<String>, Vec<String>), String> {
+    let pattern = scope::test_pattern(cfg)?;
+    let rows = docs::Documents::load(cfg, key)
+        .map(|d| d.tests())
+        .unwrap_or_default();
+    let ids = |columns: &[&str]| -> Result<Vec<String>, String> {
+        let cells: Vec<&str> = rows
+            .iter()
+            .flat_map(|r| columns.iter().map(|c| r.get(c)))
+            .collect();
+        docs::expand(&cells.join(" "), false)
+    };
+    let (shown, real) = (ids(&["e2e", "visual"])?, ids(&["real"])?);
+    let has = |text: &str, id: &String| {
+        text.match_indices(id.as_str())
+            .any(|(i, _)| !text[i + id.len()..].starts_with(|c: char| c.is_ascii_digit()))
+    };
+    let (mut planned, mut unplanned) = (vec![], vec![]);
+    for f in files {
+        if !config::starts_with_any(cfg, "/e2ePaths", f)
+            || pattern.find(f).is_none()
+            || specs.contains(f)
+        {
+            continue;
+        }
+        let text = fs::read_to_string(f).unwrap_or_default();
+        if shown.iter().any(|id| has(&text, id)) {
+            planned.push(f.clone())
+        } else if !real.iter().any(|id| has(&text, id)) {
+            unplanned.push(f.clone())
+        }
+    }
+    Ok((planned, unplanned))
 }
 fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, String> {
     if !key
@@ -81,7 +138,11 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
         return Err("Invalid ticket key for project commands".into());
     }
     let mut files = if a.get("files").is_empty() {
-        scope::changed("")?
+        let mut files = scope::changed("")?;
+        files.extend(ship::committed(cfg, s, key));
+        files.sort();
+        files.dedup();
+        files
     } else {
         split(a.get("files"))
     };
@@ -93,11 +154,30 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     files.retain(|f| {
         !dirs.iter().any(|p| f.starts_with(p)) && !docs.is_match(f) && Path::new(f).exists()
     });
+    let caps = &cfg["capabilities"];
+    let review = Regex::new(r"^(verify|review-r[0-9]+)$").unwrap();
+    let missed = if review.is_match(a.get("label")) && config::command(cfg, "e2eSpecs").is_some() {
+        missed_specs(cfg, key, &files, &specs)?
+    } else {
+        Default::default()
+    };
+    let accepted: Vec<_> = items(&s["acceptedRedTests"])
+        .iter()
+        .filter_map(|i| i["id"].as_str())
+        .collect();
+    if let Some(id) = accepted
+        .iter()
+        .find(|id| id.contains(['"', '\'', '`', '$', '%', '!', '\\', '\n', '\r']))
+    {
+        return Err(format!(
+            "acceptedRedTests: cannot safely pass {id:?} to a shell; use a part of the title without quotes, $, %, ! or \\"
+        ));
+    }
+    let pattern = accepted.join("|");
     let wide = Regex::new(r"^(final|verify|review-r[0-9]+|retro)$")
         .unwrap()
         .is_match(a.get("label"));
     let cmd = |k: &str| cfg["commands"][k].as_str().unwrap_or("");
-    let caps = &cfg["capabilities"];
     let tool = |name: &str| {
         if caps[name]["enabled"] == true {
             caps[name]["tool"].as_str().unwrap_or("")
@@ -131,20 +211,37 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
         );
     }
     let related = tool("related-tests");
+    let without = exclude(cfg, "testExclude", &pattern)?;
+    // Planned E2E tests have a TC id; any other accepted test is a unit or component test.
+    if without.is_empty() && accepted.iter().any(|id| !id.starts_with("TC-")) {
+        result.push(Step::Skip(
+            "accepted red tests",
+            "commands.testExclude is not configured".into(),
+        ))
+    }
     // why: a test the ticket names must run; skipping it would let the gate go green without it.
     if !unknown.is_empty() {
-        result.push(Step::Fail(format!(
-            "test files not found: {}",
-            unknown.join(", ")
-        )))
+        result.push(Step::Fail(
+            "tests",
+            format!("test files not found: {}", unknown.join(", ")),
+        ))
     }
     if !files.is_empty() && !related.is_empty() {
-        add(&mut result, "tests", fill(related)?)
+        let own = related.contains("{dt} related-tests");
+        let without = if own && !without.is_empty() {
+            format!(" --exclude {}", quote(std::slice::from_ref(&pattern)))
+        } else {
+            without
+        };
+        add(&mut result, "tests", fill(related)? + &without)
     } else {
         let selected = tests(cfg, &files)?;
         if selected.is_empty() {
             if unknown.is_empty() {
-                result.push(Step::Skip("tests", "no test selected for these files"))
+                result.push(Step::Skip(
+                    "tests",
+                    "no test selected for these files".into(),
+                ))
             }
         } else if cmd("testFiles").is_empty() {
             let named: Vec<_> = selected
@@ -153,35 +250,56 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
                 .cloned()
                 .collect();
             result.push(if named.is_empty() {
-                Step::Skip("tests", "commands.testFiles is not configured")
+                Step::Skip("tests", "commands.testFiles is not configured".into())
             } else {
-                Step::Fail(format!(
-                    "commands.testFiles is not configured, so these cannot run: {}",
-                    named.join(", ")
-                ))
+                Step::Fail(
+                    "tests",
+                    format!(
+                        "commands.testFiles is not configured, so these cannot run: {}",
+                        named.join(", ")
+                    ),
+                )
             })
         } else {
             add(
                 &mut result,
                 "tests",
-                shell::fill(cmd("testFiles"), &selected)?,
+                shell::fill(cmd("testFiles"), &selected)? + &without,
             )
         }
     }
     // why: capability `e2e` is about browser evidence; an API suite has specs to run without it.
     if !specs.is_empty() && cmd("e2eSpecs").is_empty() {
-        result.push(Step::Skip("e2e", "commands.e2eSpecs is not configured"))
+        result.push(Step::Skip(
+            "e2e",
+            "commands.e2eSpecs is not configured".into(),
+        ))
     } else if !specs.is_empty() {
-        let mut command = fill(cmd("e2eSpecs"))?.replace("{specs}", &quote(&specs));
-        let accepted: Vec<_> = items(&s["acceptedRedTests"])
-            .iter()
-            .filter_map(|i| i["id"].as_str())
-            .collect();
-        if !accepted.is_empty() && !cmd("e2eExclude").is_empty() {
-            command.push(' ');
-            command.push_str(&fill(cmd("e2eExclude"))?.replace("{pattern}", &accepted.join("|")));
-        }
-        add(&mut result, "e2e", command);
+        let command = fill(cmd("e2eSpecs"))?.replace("{specs}", &quote(&specs));
+        add(
+            &mut result,
+            "e2e",
+            command + &exclude(cfg, "e2eExclude", &pattern)?,
+        );
+    }
+    let (planned, unplanned) = missed;
+    if !planned.is_empty() {
+        result.push(Step::Fail(
+            "e2e",
+            format!(
+                "changed specs the plan lists for E2E or Visual were not run, pass them with --specs: {}",
+                planned.join(", ")
+            ),
+        ))
+    }
+    if !unplanned.is_empty() {
+        result.push(Step::Skip(
+            "e2e",
+            format!(
+                "changed specs not run, pass them with --specs: {}",
+                unplanned.join(", ")
+            ),
+        ))
     }
     if let Some(caps) = caps.as_object() {
         for (n, cap) in caps {
@@ -288,8 +406,8 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
                     if code == 0 { vec![] } else { excerpt(&log) },
                 )
             }
-            Step::Skip(name, why) => (name.to_owned(), "SKIP", None, why.to_owned(), None, vec![]),
-            Step::Fail(why) => ("tests".to_owned(), "RED", None, why, None, vec![]),
+            Step::Skip(name, why) => (name.to_owned(), "SKIP", None, why, None, vec![]),
+            Step::Fail(name, why) => (name.to_owned(), "RED", None, why, None, vec![]),
             Step::Scope => {
                 let problems = scope::inspect(cfg, s, key, "")
                     .map(|r| r.problems)

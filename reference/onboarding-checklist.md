@@ -28,7 +28,7 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 | Naming / structure | `docs/*naming*`, `docs/*structure*` | `docs.standards` |
 | Test docs | `docs/testing/`, `docs/*test*`, `TESTING.md`, a test playbook | `docs.testing` |
 | E2E conventions | `e2e/CONVENTIONS.md`, `e2e/README.md`, `cypress/README.md` | `docs.e2e` |
-| Test runner | `jest.config.*`, `vitest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `go.mod` | `commands.test`, `commands.testFiles`, test file pattern |
+| Test runner | `jest.config.*`, `vitest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `go.mod` | `commands.test`, `commands.testFiles`, `commands.testExclude` (`onboard --scan` proposes it), test file pattern |
 | E2E runner | `playwright.config.*`, `cypress.config.*` | capability `e2e`, `commands.e2eSpecs` |
 | API specs | specs that call the project's own endpoints (`*.e2e-spec.*`, supertest), a runner config of their own | `commands.e2eSpecs`, `e2ePaths`; capability `e2e` stays off without a browser |
 | Lint / format | `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`, `.prettierrc*` | `commands.lint`, `commands.format` |

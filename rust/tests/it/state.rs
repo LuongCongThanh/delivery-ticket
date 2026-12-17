@@ -882,3 +882,47 @@ fn source_fingerprints() {
         &args("check-source-fingerprint", &[]),
     );
 }
+
+#[test]
+fn an_old_g2_approval_never_covers_reworked_code() {
+    let gates = json!({"g1":"2026-01-01","g2":"2026-01-02"});
+    let go = |p: &Project, to: &str, extra: &[&str]| {
+        let step = ["--to", to, "--next", "n", "--reason", "r"];
+        p.dt(&args("transition-state", &[&step, extra].concat()))
+    };
+    let p = ticket(json!({"phase":"ship","respecFrom":"ship","gates":gates}));
+    for to in ["respec", "code"] {
+        go(&p, to, &[]).code(0);
+    }
+    assert_eq!(p.json(STATE)["gates"]["g2"], Value::Null);
+    for to in ["verify", "review", "g2"] {
+        go(&p, to, &[]).code(0);
+    }
+    go(&p, "ship", &[]).code(1).has("requires gates.g2");
+    go(&p, "ship", &["--gate", "g2"]).code(0);
+
+    // Asking again at G2 drops the earlier answer too; G1 stays.
+    let p = ticket(json!({"phase":"review","gates":gates}));
+    go(&p, "g2", &[]).code(0);
+    assert_eq!(p.json(STATE)["gates"], json!({"g1":"2026-01-01","g2":null}));
+}
+
+#[test]
+fn a_respec_without_changes_after_the_commit_goes_on_to_done() {
+    let respec = |over: Value| {
+        let mut s = json!({"phase":"respec","respecFrom":"ship","commits":[{"sha":"abcd123"}],"gates":{"g1":"2026-01-01","g2":"2026-01-02"}});
+        merge(&mut s, over);
+        let p = ticket(s);
+        let code = p
+            .dt(&args(
+                "transition-state",
+                &["--to", "done", "--next", "n", "--reason", "r"],
+            ))
+            .code;
+        (code, p.json(STATE)["gates"]["g2"].clone())
+    };
+    assert_eq!(respec(json!({})), (0, json!("2026-01-02")));
+    assert_eq!(respec(json!({"commits":[]})).0, 1);
+    assert_eq!(respec(json!({"delta":{"acs":["AC01"]}})).0, 1);
+    assert_eq!(respec(json!({"respecFrom":"code"})).0, 1);
+}

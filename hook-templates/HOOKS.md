@@ -16,7 +16,7 @@ People without the skill, an agent, Node.js or Rust get the same guards: each cl
 
 | Hook | Blocks | Config |
 | --- | --- | --- |
-| `commit-msg` | a subject not matching `git.commitFormat` (`<KEY>` = `git.keyPattern`); AI tool names or attribution in the message | `git.commitFormat`, `git.keyPattern`, `git.exemptSubjectPattern`, `guards.attributionPatterns` (`[]` = off) |
+| `commit-msg` | a subject not matching `git.commitFormat` (`<KEY>` = `git.keyPattern`, or the key of a ticket under `paths.state`); AI tool names or attribution in the message | `git.commitFormat`, `git.keyPattern`, `git.exemptSubjectPattern`, `guards.attributionPatterns` (`[]` = off) |
 | `pre-commit` | staged secret files, generated output, focused / skipped tests | `guards.secretPaths`, `guards.generatedPaths`, `guards.forbiddenTestPatterns`, `testFilePattern` |
 | `pre-push` | a push to a protected branch, a force push, a new branch whose name breaks `git.branchPattern` | `git.protectedBranches`, `git.branchPattern` |
 

@@ -234,7 +234,8 @@ fn guards(s: &Value, to: &str, real_api: bool, resolve: &str) -> Vec<String> {
         p.push("ship -> done requires a ticket commit".into())
     }
     if from == "respec" && matches!(to, "done" | "ship") {
-        if s["respecFrom"] != to {
+        let delivered = to == "done" && s["respecFrom"] == "ship" && !commits.is_empty();
+        if s["respecFrom"] != to && !delivered {
             p.push(format!("respec -> {to} requires respecFrom {to}"))
         }
         if to == "ship" && !commits.is_empty() {
@@ -285,6 +286,13 @@ fn guards(s: &Value, to: &str, real_api: bool, resolve: &str) -> Vec<String> {
 pub fn transition(t: &mut Ticket, a: &Args, real_api: bool) -> Output {
     let s = &mut t.data;
     let at = now();
+    let to = a.get("to");
+    // why: an approval covers the code the user saw. Whatever leads back to G2 makes the earlier one void.
+    if present(&s["gates"]["g2"])
+        && (to == "g2" || s["phase"] == "respec" && !matches!(to, "ship" | "done"))
+    {
+        s["gates"]["g2"] = Value::Null
+    }
     let gate = a.get("gate");
     if !gate.is_empty() {
         if !s["gates"].is_null() && !s["gates"].is_object() {
@@ -292,7 +300,6 @@ pub fn transition(t: &mut Ticket, a: &Args, real_api: bool) -> Output {
         }
         s["gates"][gate] = json!(&at[..10]);
     }
-    let to = a.get("to");
     let resolve = a.get("resolve-blocker");
     let problems = guards(s, to, real_api, resolve);
     if !problems.is_empty() {

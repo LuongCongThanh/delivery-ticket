@@ -2,6 +2,28 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.2.2 (2026-12-17)
+
+### Fixed
+
+- **G2 after rework:** an earlier G2 approval no longer lets reworked code ship; entering `g2`, or leaving `respec` for work on the code, clears it.
+- **`slice-gate` after a commit:** without `--files` it also tests the files of the commits in `state.commits`; it used to select nothing and print `GATE GREEN`.
+- **`slice-gate --label verify` / `review-rN`:** a changed spec that was not passed with `--specs` turns the gate red when the plan lists one of its test ids in the E2E or Visual column. A spec with only real-API ids is left to test-real; a spec the plan does not name shows as a `SKIP e2e` row.
+- **Accepted red unit tests** are left out of the gate through the new `commands.testExclude`. `{pattern}` is the ids joined with `|` (Jest, Vitest, Go); `{patternOr}` joins them with ` or ` for `pytest -k "not ({patternOr})"`.
+- **Token check:** GitLab (`glpat-`), Slack (`xoxb-` …) and more GitHub token shapes are caught.
+- A `wip-commit` blocker passes `check-ac-trace`, as a `continue` one does.
+- The `commit-msg` hook accepts the key of any ticket under `paths.state`, so markdown tickets can be committed.
+- A respec that changes no AC after the ticket commit can go on to `done`.
+- `check-ac-trace` finds a new, untracked test that the plan names by file name only.
+- `check-ac-trace` also checks a test id that ends a sentence (`TC-A-001.`); it used to skip it silently.
+- A bug line fixed on the base branch has its own owner value, so it needs no test.
+
+### Added
+
+- `onboard --scan` and `start-run` propose `commands.testExclude` for the detected runner (Jest, Vitest, pytest, Go) while it is missing.
+- `start-run` prints `HOOKS of this project run dt <version>` with the upgrade command when the project's hooks pin an older `dt`; the pin still moves only with `install-hooks --upgrade --write`.
+- CI installs pytest and runs a real pytest exclusion on the three systems.
+
 ## 0.2.1 (2026-12-16)
 
 ### Fixed: lessons from be-demo retro 5

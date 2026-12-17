@@ -25,7 +25,7 @@ const RESUME: &[&str] = &["spec", "plan", "code", "test-real", "verify", "review
 pub(crate) const SECRET_PATTERNS: [&str; 4] = [
     r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
     r#"(?i)"(?:[a-z]*_)?(?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token)"\s*:\s*"[^"]{8,}""#,
-    r"(?-u:\b)(?:ghp|gho|github_pat|glpat|xox[abp])_[A-Za-z0-9_]{16,}",
+    r"(?-u:\b)(?:(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{16,}|(?:glpat|xox[abeoprs])[-_][A-Za-z0-9_.-]{16,})",
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
 ];
 pub(crate) static SECRETS: LazyLock<RegexSet> =

@@ -317,3 +317,20 @@ fn a_failing_agent_hook_never_looks_like_a_red_check() {
     p.dt(&["hook", "nope"]).code(2).has("Usage: hook ");
     p.dt(&["hook"]).code(2);
 }
+
+#[test]
+fn commit_msg_accepts_the_key_of_a_ticket_the_project_tracks() {
+    let p = Project::new(json!({}), &[]);
+    let check = |message: &str| {
+        p.write("msg", message);
+        p.dt(&["hook", "commit-msg", "msg"]).code
+    };
+    assert_eq!(check("login.v2: add form"), 1);
+    p.write(".delivery/login.v2/state.json", r#"{"key":"login.v2"}"#);
+    p.write(".delivery/broken/state.json", "{");
+    p.write(".delivery/retro-queue.md", "");
+    assert_eq!(check("login.v2: add form"), 0);
+    assert_eq!(check("PROJ-1: add form"), 0);
+    assert_eq!(check("loginxv2: add form"), 1);
+    assert_eq!(check("logout: add form"), 1);
+}

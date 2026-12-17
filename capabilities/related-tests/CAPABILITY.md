@@ -38,4 +38,4 @@ Off → `slice-gate` runs `commands.testFiles` on the tests named after the chan
 
 ## Command
 
-`<dt> related-tests [--run] <file> ...`: import graph of JS / TS / Vue / Svelte files under `roots` (relative imports, aliases, `index` files, `.js` → `.ts`). A changed test is always selected. An internal import the command cannot resolve widens the selection to every test sharing the changed file's first `fallbackDepth` path segments. Prints `RELATED TESTS <n>` and the reason per test; `--run` runs `commands.testFiles` on them and exits with its code.
+`<dt> related-tests [--run] [--exclude <pattern>] <file> ...`: import graph of JS / TS / Vue / Svelte files under `roots` (relative imports, aliases, `index` files, `.js` → `.ts`). A changed test is always selected. An internal import the command cannot resolve widens the selection to every test sharing the changed file's first `fallbackDepth` path segments. Prints `RELATED TESTS <n>` and the reason per test; `--run` runs `commands.testFiles` on them and exits with its code; `--exclude` leaves tests out through `commands.testExclude` (`slice-gate` passes the accepted red ones).

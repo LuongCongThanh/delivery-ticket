@@ -142,7 +142,9 @@ pub fn expand(input: &str, ac: bool) -> Result<Vec<String>, String> {
     for m in Regex::new(id).unwrap().find_iter(&source) {
         let tail = &source[m.end()..];
         if !ac
-            && (tail.starts_with('.')
+            && (tail
+                .strip_prefix('.')
+                .is_some_and(|v| v.starts_with(|c: char| c == '.' || c.is_alphanumeric()))
                 || tail
                     .strip_prefix('-')
                     .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit())))
@@ -167,4 +169,20 @@ pub fn by_ac(rows: &[Row]) -> Result<Vec<(String, &Row)>, String> {
         }
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ids_are_whole_ids_and_ranges() {
+        let ids = |s: &str| expand(s, false).unwrap().join(" ");
+        assert_eq!(ids("TC-A-001..003: x"), "TC-A-001 TC-A-002 TC-A-003");
+        assert_eq!(ids("TC-A-001, TC-A-001 and TC-B-2"), "TC-A-001 TC-B-2");
+        // A date-like tail is another id, and the full stop of a sentence is not part of one.
+        assert_eq!(ids("TC-A-001-2"), "");
+        assert_eq!(ids("Covered by TC-A-001. TC-A-002."), "TC-A-001 TC-A-002");
+        assert_eq!(ids("TC-A-001.spec.ts"), "");
+    }
 }

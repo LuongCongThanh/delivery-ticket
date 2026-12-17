@@ -203,6 +203,11 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     let mut red = !problems.is_empty();
     let mut out = vec![command];
     out.extend(problems.iter().map(|s| format!("CONFIG INVALID {s}")));
+    if config::command(&cfg, "testExclude").is_none() {
+        if let Some((runner, option)) = crate::onboard::exclude_option() {
+            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it a test the user accepted red still turns the gate red"))
+        }
+    }
     if agent == "unknown" {
         out.push("AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT".into())
     } else {
@@ -215,6 +220,8 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     red |= missing;
     out.push(read("reference/rules.md"));
     out.extend(strays(&cfg, key));
+    // why: hooks that run an older dt apply its old rules at commit (ADR 0008); only the user moves the pin.
+    out.extend(crate::update::pin_note(Path::new(".")));
     let mut ticket = Ticket::load(key, &cfg)?;
     if ticket.data.is_null() {
         out.push(format!(

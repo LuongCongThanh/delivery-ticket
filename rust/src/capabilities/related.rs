@@ -2,7 +2,7 @@
 //! hide a path, so it widens the selection to every test sharing the changed file's first `fallbackDepth` path segments.
 use super::tidy;
 use crate::{
-    config,
+    config, gate,
     imports::{imports, is_js},
     scope, shell,
     state::items,
@@ -251,7 +251,8 @@ pub fn run(cfg: &Value, a: &Args, usage: &str) -> Output {
     let tests: Vec<_> = selected.into_keys().collect();
     shell::check_names(&tests)?;
     println!("{}", lines.join("\n"));
-    let code = shell::inherit(&shell::fill(command, &tests)?)?;
+    let without = gate::exclude(cfg, "testExclude", a.get("exclude"))?;
+    let code = shell::inherit(&(shell::fill(command, &tests)? + &without))?;
     Ok((u8::try_from(code).unwrap_or(1), String::new()))
 }
 

@@ -225,6 +225,10 @@ exit 0
       "mcp server atlassian"
     ]
   },
+  "testExclude": {
+    "runner": "jest",
+    "option": "-t \"^(?!.*({pattern}))\""
+  },
   "git": {
     "defaultBranch": "main",
     "keyPatternGuess": "(?:SHOP|OPS)-\\d+",
@@ -298,6 +302,7 @@ COMMAND typecheck: yarn typecheck (guess, confirm)
 COMMAND test: yarn test (guess, confirm)
 COMMAND e2e: yarn test:e2e (guess, confirm)
 COMMAND dev: yarn dev (guess, confirm)
+COMMAND testExclude: -t "^(?!.*({pattern}))" (jest, guess, confirm)
 REFERENCE ONLY (never run without permission): db:reset, seed, deploy
 CAPABILITY i18n: dependency next-intl
 CAPABILITY scoped-typecheck: dependency typescript; tsconfig.json

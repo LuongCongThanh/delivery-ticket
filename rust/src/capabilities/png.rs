@@ -269,6 +269,16 @@ mod tests {
         for cut in SIGNATURE.len()..good.len() - 16 {
             assert!(decode(&good[..cut]).is_err(), "cut at {cut}");
         }
+        let image = |raw: &[u8]| {
+            let data = chunk(b"IDAT", &miniz_oxide::deflate::compress_to_vec_zlib(raw, 6));
+            let start = SIGNATURE.len() + 25;
+            decode(&[&good[..start], &data, &chunk(b"IEND", &[])].concat())
+        };
+        assert!(image(&[0, 1, 2, 3]).is_ok());
+        assert!(image(&[0, 1]).unwrap_err().contains("too short"));
+        assert!(image(&[7, 1, 2, 3])
+            .unwrap_err()
+            .contains("bad PNG filter 7"));
         let mut huge = good.clone();
         huge[16..24].fill(0xff);
         assert!(decode(&huge).unwrap_err().contains("too large"));

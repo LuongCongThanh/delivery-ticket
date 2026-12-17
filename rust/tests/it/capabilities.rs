@@ -895,3 +895,17 @@ fn scoped_typecheck() {
     std::fs::remove_file(p.path("delivery.config.json")).unwrap();
     golden("scoped-typecheck/no config", &p, &["scoped-typecheck"]);
 }
+
+#[test]
+fn an_api_write_that_cannot_be_logged_says_it_was_sent() {
+    let server = Server::start();
+    let p = api_project(&server);
+    p.write(STATE, state(json!({"approvedMutations":["create order"]})));
+    p.write(".delivery/proj-1/logs", "a file where the folder belongs");
+    let write = ["req", "POST", "orders", "{}", "--approved", "create order"];
+    p.dt_env(&[&["api"], &write[..], &KEY].concat(), &TOKEN)
+        .code(2)
+        .has("POST /api/orders was sent (HTTP ")
+        .has("but not logged");
+    assert_eq!(server.count(), 1);
+}

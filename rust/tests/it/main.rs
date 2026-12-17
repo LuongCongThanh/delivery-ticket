@@ -3,6 +3,7 @@ mod capabilities;
 mod checks;
 mod common;
 mod docs;
+mod edges;
 mod hooks;
 mod install;
 mod install_hooks;

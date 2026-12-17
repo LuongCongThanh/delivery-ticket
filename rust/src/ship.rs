@@ -113,6 +113,23 @@ pub fn on_head(cfg: &Value, commit: &Value, key: &str) -> Option<String> {
     // Two candidates: a guess could name the wrong commit.
     same.next().filter(|_| same.next().is_none())
 }
+/// The files of the ticket's commits; a commit that history lost is skipped.
+pub fn committed(cfg: &Value, s: &Value, key: &str) -> Vec<String> {
+    let hex = |sha: &&str| !sha.is_empty() && sha.bytes().all(|b| b.is_ascii_hexdigit());
+    items(&s["commits"])
+        .iter()
+        .filter_map(|c| {
+            on_head(cfg, c, key).or_else(|| c["sha"].as_str().filter(hex).map(String::from))
+        })
+        .filter_map(|sha| git(&["show", "--name-only", "-z", "--format=", &sha]).ok())
+        .flat_map(|names| {
+            names
+                .split_terminator('\0')
+                .map(String::from)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
 fn commits(
     lines: &mut Vec<String>,
     cfg: &Value,

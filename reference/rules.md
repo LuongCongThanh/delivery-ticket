@@ -27,6 +27,7 @@
 | How to build | plan (lite: spec section 6) |
 | Results | report (latest result per section, overwritten) |
 | Project traps | `docs/delivery/gotchas/` (config `paths.gotchas`) |
+| Project rules that change the flow | one overlay file (config `paths.overlay`), e.g. a project skill; it wins where it differs |
 | Machine-checkable rules | a test, script, lint rule or guard |
 
 ## Docs
@@ -65,4 +66,4 @@ Every request re-sends the whole context, so a turn late in a session costs seve
 
 ## Project files the flow reads
 
-The config's `docs` block (written at onboarding) names the project's own instructions: agent instruction files, coding standards, test playbook, naming conventions, E2E conventions. A phase that says "the project's standards" reads exactly those files, nothing guessed.
+The config's `docs` block (written at onboarding) names the project's own instructions: agent instruction files, coding standards, test playbook, naming conventions, E2E conventions. A phase that says "the project's standards" reads exactly those files, nothing guessed. `start-run` prints the ones the phase needs as `DOCS <entry>: <path>` lines; a folder lists its files, read the ones the work touches. Other entries are the project's own: its overlay (`paths.overlay`) says when to read them.

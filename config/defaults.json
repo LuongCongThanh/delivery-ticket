@@ -13,6 +13,7 @@
     "exemptSubjectPattern": "^(Merge |Revert |fixup! |squash! |amend! )",
     "commitLanguage": "en",
     "flow": "push",
+    "pushRejected": "merge",
     "environments": {}
   },
   "commands": {},
@@ -33,7 +34,8 @@
     "retroQueue": ".delivery/retro-queue.md",
     "adr": "docs/adr",
     "hooks": ".delivery/hooks",
-    "onboarding": "docs/delivery/onboarding.md"
+    "onboarding": "docs/delivery/onboarding.md",
+    "overlay": ""
   },
   "glossaryPath": "GLOSSARY.md",
   "docs": {},

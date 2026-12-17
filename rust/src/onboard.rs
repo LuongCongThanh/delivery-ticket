@@ -387,6 +387,25 @@ fn package() -> Package {
         steps,
     }
 }
+/// The test runner of the project in the current folder and the `commands.testExclude` that leaves out the tests
+/// the user accepted red. Its placeholders: `gate::exclude`.
+pub fn exclude_option() -> Option<(&'static str, &'static str)> {
+    let deps = package().deps;
+    let has = |name: &str| deps.iter().any(|d| d == name);
+    let pyproject = fs::read_to_string("pyproject.toml").unwrap_or_default();
+    if has("vitest") || !here(&["vitest.config.*"]).is_empty() {
+        Some(("vitest", r#"-t "^(?!.*({pattern}))""#))
+    } else if has("jest") || !here(&["jest.config.*"]).is_empty() {
+        Some(("jest", r#"-t "^(?!.*({pattern}))""#))
+    } else if !here(&["pytest.ini", "conftest.py"]).is_empty() || pyproject.contains("[tool.pytest")
+    {
+        Some(("pytest", r#"-k "not ({patternOr})""#))
+    } else if Path::new("go.mod").exists() {
+        Some(("go", r#"-skip "{patternGo}""#))
+    } else {
+        None
+    }
+}
 fn capabilities(deps: &[String]) -> Map<String, Value> {
     let mut out = Map::new();
     let mut add = |name: &str, signals: Vec<String>| {
@@ -530,6 +549,7 @@ fn scan(cfg: Option<Value>) -> Output {
         "scripts": package.scripts,
         "referenceOnly": package.reference_only,
         "capabilities": capabilities(&package.deps),
+        "testExclude": exclude_option().map(|(runner, option)| json!({"runner": runner, "option": option})),
         "git": git_info(),
         "hooks": hooks(),
         "ignoredDeliveryPaths": ignored_paths(&cfg),
@@ -596,6 +616,13 @@ fn summary(scan: &Value) -> Vec<String> {
         each("commandGuesses")
             .map(|(step, c)| format!("COMMAND {step}: {} (guess, confirm)", word(c))),
     );
+    if scan["testExclude"].is_object() {
+        lines.push(format!(
+            "COMMAND testExclude: {} ({}, guess, confirm)",
+            word(&scan["testExclude"]["option"]),
+            word(&scan["testExclude"]["runner"])
+        ))
+    }
     let reference = join(&scan["referenceOnly"], ", ");
     if !reference.is_empty() {
         lines.push(format!(

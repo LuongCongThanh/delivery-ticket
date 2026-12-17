@@ -7,10 +7,10 @@ Follow SKILL.md → *Sub-agents* for delegation. If test-real ran, continue in t
 1. **Final checks** (each from the config; skip what is not configured):
 
    ```bash
-   <dt> slice-gate --key <KEY> --label verify --trace [--specs <the ticket's E2E specs>]
+   <dt> slice-gate --key <KEY> --label verify --trace [--specs <the ticket's E2E specs, comma-separated>]
    ```
 
-   It runs lint, typecheck (capability `scoped-typecheck` splits errors into ticket-caused and pre-existing), the ticket's tests, the ticket's E2E specs, and every enabled capability check, and writes a short summary per command to `.delivery/<key>/logs/gate/verify/`. Ticket-caused red → back to phase 3 rules, fix, run again. A red test outside the ticket's ACs → `phases/3-code.md` → *Inside a slice*. Pre-existing lint or type errors → report section 5.
+   It runs lint, typecheck (capability `scoped-typecheck` splits errors into ticket-caused and pre-existing), the ticket's tests (uncommitted files and the commits in `state.commits`), the E2E specs given with `--specs`, and every enabled capability check, and writes a short summary per command to `.delivery/<key>/logs/gate/verify/`. A changed spec that the plan names in its E2E or Visual column and that is not given turns the check red; pass every one. Real-API specs run in test-real. Ticket-caused red → back to phase 3 rules, fix, run again. A red test outside the ticket's ACs → `phases/3-code.md` → *Inside a slice*. Pre-existing lint or type errors → report section 5.
 2. **Record** the ticket's E2E specs once, as JSON for step 3. Capability `e2e` on → the evidence settings of `capabilities/e2e/CAPABILITY.md`. Off, with `commands.e2eSpecs` set → the project's own runner with its JSON reporter, e.g. `<e2eSpecs> --reporter=json --outputFile=.delivery/<key>/logs/e2e.json` for Vitest. With `evidence.media: false`, record no screenshots or video: the run's text result is the evidence. Real-API evidence is test-real's green run; record nothing again unless its code changed after that run.
 3. **Collect:**
 
@@ -25,5 +25,5 @@ Follow SKILL.md → *Sub-agents* for delegation. If test-real ran, continue in t
 ## Done when
 
 - The verify check printed `GATE GREEN`, or every red row is proven pre-existing and reported.
-- Every AC has a PASS row in `INDEX.md`, or a complete blocker with `decision: "continue"` and a request.
+- Every AC has a PASS row in `INDEX.md`, or a complete blocker with `decision` `continue` or `wip-commit` and a request.
 - Report section 2 links every AC to its evidence or request; `<dt> check-report --key <KEY>` is green for section 2.

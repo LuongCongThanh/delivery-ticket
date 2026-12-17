@@ -3,4 +3,4 @@ exit 1
 --- stdout
 --- stderr
 ✖ commit-msg rejected:
-  - subject "" must match "<KEY>: <description>" (key: /[A-Z][A-Z0-9]+-\d+/)
+  - subject "" must match "<KEY>: <description>" (key: /[A-Z][A-Z0-9]+-\d+/, or the key of a ticket under paths.state)

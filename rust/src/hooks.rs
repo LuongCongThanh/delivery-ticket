@@ -2,7 +2,7 @@
 //! rejects. Claude Code hooks: exit 2 keeps the agent working, so an internal error must use exit 1.
 use crate::{
     config::{self, command, escape, pattern},
-    gate,
+    gate, read_json,
     scope::git,
     shell, staged,
     state::word,
@@ -93,14 +93,26 @@ fn project_config() -> Result<Value, String> {
     Ok(config::load()?.unwrap_or(Value::Null))
 }
 
-fn subject(cfg: &Value) -> Result<regress::Regex, String> {
+/// The keys of the tickets the project tracks: a markdown ticket's key is its file name, which no key pattern covers.
+fn tracked_keys(cfg: &Value) -> Vec<String> {
+    let folders = fs::read_dir(config::string(cfg, "/paths/state"));
+    folders
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|f| read_json(&f.path().join("state.json")).ok()?)
+        .filter_map(|state| Some(state["key"].as_str()?.to_string()))
+        .collect()
+}
+fn subject(cfg: &Value, keys: &[String]) -> Result<regress::Regex, String> {
+    let keys: String = keys.iter().map(|k| format!("|{}", escape(k))).collect();
     let format = config::string(cfg, "/git/commitFormat");
     let mut body = String::new();
     let mut at = 0;
     for part in Regex::new("<[^>]+>").unwrap().find_iter(format) {
         body += &escape(&format[at..part.start()]);
         body += &match part.as_str() {
-            "<KEY>" => format!("(?:{})", config::string(cfg, "/git/keyPattern")),
+            "<KEY>" => format!("(?:{}{keys})", config::string(cfg, "/git/keyPattern")),
             _ => r"\S.*".into(),
         };
         at = part.end();
@@ -124,13 +136,13 @@ fn commit_message(raw: &str, cfg: &Value) -> Result<Vec<String>, String> {
         }
     }
     let exempt = pattern(config::string(cfg, "/git/exemptSubjectPattern"))?;
-    if exempt.find(first).is_none() && subject(cfg)?.find(first).is_none() {
+    if exempt.find(first).is_none() && subject(cfg, &tracked_keys(cfg))?.find(first).is_none() {
         let (format, key) = (
             config::string(cfg, "/git/commitFormat"),
             config::string(cfg, "/git/keyPattern"),
         );
         problems.push(format!(
-            r#"subject "{first}" must match "{format}" (key: /{key}/)"#
+            r#"subject "{first}" must match "{format}" (key: /{key}/, or the key of a ticket under paths.state)"#
         ))
     }
     Ok(problems)
@@ -312,10 +324,10 @@ mod tests {
     #[test]
     fn a_subject_follows_the_format_literally() {
         let cfg = json!({"git":{"commitFormat":"<type>(<KEY>): <text>.","keyPattern":"A|B"}});
-        let ok = |s: &str| subject(&cfg).unwrap().find(s).is_some();
+        let ok = |s: &str| subject(&cfg, &[]).unwrap().find(s).is_some();
         assert!(ok("fix(A): total.") && ok("fix(B): total."));
         assert!(!ok("fix(C): total.") && !ok("fix(A): total!") && !ok("(A): total."));
-        assert!(subject(&json!({"git":{"keyPattern":"("}})).is_err());
+        assert!(subject(&json!({"git":{"keyPattern":"("}}), &[]).is_err());
     }
 
     #[test]

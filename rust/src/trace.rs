@@ -2,7 +2,7 @@ use crate::{
     config,
     docs::*,
     scope::{changed, directories, git, test_pattern},
-    ship::on_head,
+    ship::committed,
     state::items,
     Output, Value,
 };
@@ -32,7 +32,7 @@ fn evidence(
     }
     let blocked: Vec<_> = items(&s["blocked"])
         .iter()
-        .filter(|b| b["decision"] == "continue")
+        .filter(|b| b["decision"] == "continue" || b["decision"] == "wip-commit")
         .filter_map(|b| b["ac"].as_str())
         .collect();
     let active: Vec<_> = owners
@@ -87,25 +87,19 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
             docs.dir
         ));
     }
-    let tracked = git(&["ls-files", "-z"])?;
+    let known = git(&[
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ])?;
     let mut files = changed(if since.is_empty() {
         s["sinceRef"].as_str().unwrap_or("")
     } else {
         since
     })?;
-    for commit in items(&s["commits"]) {
-        let Some(sha) = on_head(cfg, commit, key).or_else(|| {
-            commit["sha"]
-                .as_str()
-                .filter(|sha| sha.bytes().all(|b| b.is_ascii_hexdigit()))
-                .map(String::from)
-        }) else {
-            continue;
-        };
-        if let Ok(names) = git(&["show", "--name-only", "-z", "--format=", &sha]) {
-            files.extend(names.split_terminator('\0').map(String::from));
-        }
-    }
+    files.extend(committed(cfg, s, key));
     files.sort();
     files.dedup();
     let mut e2e = String::new();
@@ -147,7 +141,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
             let f = cell.split(':').next().unwrap_or("").trim();
             if test_file.find(f).is_some()
                 && !Path::new(f).exists()
-                && !tracked
+                && !known
                     .split_terminator('\0')
                     .any(|p| p.ends_with(&format!("/{f}")))
             {
@@ -161,10 +155,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         ]
         .join(" ");
         for tc in expand(&columns, false)? {
-            if !e2e
-                .match_indices(&tc)
-                .any(|(i, _)| !e2e[i + tc.len()..].starts_with(|c: char| c.is_ascii_digit()))
-            {
+            if !crate::docs::has_id(&e2e, &tc) {
                 errors.push(format!("{id}: {tc} not found in the ticket's E2E files"));
             }
         }

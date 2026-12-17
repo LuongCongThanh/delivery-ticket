@@ -140,6 +140,66 @@ fn gotchas(cfg: &Value) -> Vec<String> {
         .map(|name| format!("READ {dir}/{name}"))
         .collect()
 }
+/// The config `docs` entries each phase reads, in the order a phase needs them.
+const PHASE_DOCS: &[(&str, &[&str])] = &[
+    ("spec", &["domain"]),
+    ("respec", &["domain"]),
+    ("plan", &["standards", "domain"]),
+    ("code", &["standards", "testing", "e2e"]),
+    ("test-real", &["testing", "e2e"]),
+    ("verify", &["testing", "e2e"]),
+    ("review", &["standards", "testing", "e2e"]),
+    ("ship", &["ticketFlow", "prTemplate"]),
+];
+/// `DOCS <entry>: <path>` for each project doc of this phase; a folder lists its markdown files, so the agent opens
+/// the ones its work touches instead of all of them.
+fn phase_docs(cfg: &Value, phase: &str) -> Vec<String> {
+    let names = PHASE_DOCS
+        .iter()
+        .find(|(p, _)| *p == phase)
+        .map_or(&[][..], |(_, names)| names);
+    let mut lines = vec![];
+    for name in names {
+        let value = &cfg["docs"][*name];
+        let paths: Vec<&str> = match value {
+            Value::String(path) => vec![path.as_str()],
+            _ => items(value).iter().filter_map(Value::as_str).collect(),
+        };
+        for path in paths.into_iter().filter(|p| !p.is_empty()) {
+            let dir = Path::new(path);
+            lines.push(if dir.is_dir() {
+                format!("DOCS {name}: {path} ({})", markdown_files(dir).join(", "))
+            } else if dir.is_file() {
+                format!("DOCS {name}: {path}")
+            } else {
+                format!("DOCS {name}: {path} (not found: fix config docs.{name})")
+            });
+        }
+    }
+    lines
+}
+/// The markdown files under `dir`, in sub-folders too, as paths relative to it.
+fn markdown_files(dir: &Path) -> Vec<String> {
+    let mut found = vec![];
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(folder) = todo.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                todo.push(path)
+            } else if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+            {
+                if let Ok(rel) = path.strip_prefix(dir) {
+                    found.push(rel.to_string_lossy().replace('\\', "/"))
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+}
 fn source_line(s: &Value) -> Option<String> {
     let sources = s["sources"].as_object()?;
     let mut parts = vec![];
@@ -214,13 +274,27 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     out.extend(found.lines);
     red |= missing;
     out.push(read("reference/rules.md"));
+    // why: the agent may run this skill instead of the project's own one; the project's rules must reach it anyway.
+    match config::string(&cfg, "/paths/overlay") {
+        "" => {}
+        file if Path::new(file).is_file() => out.push(format!(
+            "READ {file} (the project's rules on top of this flow; they win where the two differ)"
+        )),
+        file => {
+            red = true;
+            out.push(format!("CONFIG INVALID paths.overlay: {file} not found"))
+        }
+    }
     out.extend(strays(&cfg, key));
+    // why: hooks that run an older dt apply its old rules at commit (ADR 0008); only the user moves the pin.
+    out.extend(crate::update::pin_note(Path::new(".")));
     let mut ticket = Ticket::load(key, &cfg)?;
     if ticket.data.is_null() {
         out.push(format!(
             "NO STATE for {key}: phase 1 (story → 1-spec, bug → 1-bug)"
         ));
         out.push(read("phases/1-spec.md"));
+        out.extend(phase_docs(&cfg, "spec"));
         if missing {
             out.push(read("reference/companion-skills.md"))
         }
@@ -233,6 +307,16 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
         &now.to_rfc3339_opts(SecondsFormat::Millis, true),
     )?;
     let s = &ticket.data;
+    // Planned E2E tests have a TC id and are left out by commands.e2eExclude; others need testExclude.
+    let unit_accepted = items(&s["acceptedRedTests"])
+        .iter()
+        .filter_map(|t| t["id"].as_str())
+        .any(|id| !id.starts_with("TC-"));
+    if unit_accepted && config::command(&cfg, "testExclude").is_none() {
+        if let Some((runner, option)) = crate::onboard::exclude_option() {
+            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it the tests in state.acceptedRedTests still turn the slice check red"))
+        }
+    }
     let phase = text(&s["phase"]);
     let issues = state::problems(s, "", cfg["capabilities"]["real-api"]["enabled"] == true);
     let mut errors: Vec<_> = issues.iter().map(|e| format!("FAIL state: {e}")).collect();
@@ -334,6 +418,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     if let Some(file) = phase_file(phase, s["type"] == "bug").filter(|_| phase != "done") {
         out.push(read(file))
     }
+    out.extend(phase_docs(&cfg, phase));
     if matches!(phase, "code" | "verify" | "review") {
         out.extend(gotchas(&cfg))
     }

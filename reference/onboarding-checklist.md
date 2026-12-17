@@ -28,7 +28,7 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 | Naming / structure | `docs/*naming*`, `docs/*structure*` | `docs.standards` |
 | Test docs | `docs/testing/`, `docs/*test*`, `TESTING.md`, a test playbook | `docs.testing` |
 | E2E conventions | `e2e/CONVENTIONS.md`, `e2e/README.md`, `cypress/README.md` | `docs.e2e` |
-| Test runner | `jest.config.*`, `vitest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `go.mod` | `commands.test`, `commands.testFiles`, test file pattern |
+| Test runner | `jest.config.*`, `vitest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `go.mod` | `commands.test`, `commands.testFiles`, `commands.testExclude` (`onboard --scan` proposes it), test file pattern |
 | E2E runner | `playwright.config.*`, `cypress.config.*` | capability `e2e`, `commands.e2eSpecs` |
 | API specs | specs that call the project's own endpoints (`*.e2e-spec.*`, supertest), a runner config of their own | `commands.e2eSpecs`, `e2ePaths`; capability `e2e` stays off without a browser |
 | Lint / format | `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`, `.prettierrc*` | `commands.lint`, `commands.format` |
@@ -72,6 +72,8 @@ What `<dt> onboard --scan` looks for. Each row: where to look, what decides *use
 | Evidence | `evidence/` | `paths.evidence` |
 | Retro | `docs/retro*/`, `docs/retrospectives/`, `retro/` | `paths.retro` |
 | Gotchas | `docs/gotchas/`, `docs/delivery/gotchas/`, a skill's `gotchas/` | `paths.gotchas` |
+| Project skill on top of this one | a skill under `.agents/skills/` or `.claude/skills/` that says it runs delivering-tickets with the project's rules | `paths.overlay`: its `SKILL.md` |
+| Rejected push | the project's git docs: rebase or merge to take in the remote branch | `git.pushRejected` |
 | Ignore rules | `.gitignore` entries for `.delivery/`, `evidence/`, `docs/tickets/` | must not ignore them (ADR 0005) → propose removing such an entry |
 
 ## Capability signals

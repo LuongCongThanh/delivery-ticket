@@ -52,6 +52,7 @@
 - `approvedMutations` / `devRecords` (capability `real-api`): writes approved at G1 / writes made.
 - `approvedLargeFiles`: paths over `evidence.maxFileMB` the user agreed to commit; `check-staged` passes them.
 - User-owned fields (listed in `reference/sub-agent.md`) are written after the user's answer.
+- `gates.g2` is cleared when the ticket enters `g2`, or leaves `respec` for work on the code: an approval covers only what the user saw.
 - `acceptedPreexisting`: files of other work, never staged; an entry ending in `/` keeps a whole folder.
 - `notes`: the reasoning behind each spec section 5 answer, keyed by its id, read only when the answer is challenged; and what a sub-agent found for an open *needs user* item, keyed by AC or test id.
 - `next`: the one concrete next action, rewritten after every step.

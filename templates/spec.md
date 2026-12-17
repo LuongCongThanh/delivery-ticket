@@ -33,7 +33,7 @@ Trace to origin (`phases/1-bug.md` step 3):
 
 | AC | Short text (bound to the source wording) | Owner | Other service does | This project does | Screen / area | Mockup |
 | --- | --- | --- | --- | --- | --- | --- |
-| AC01 | | local / display / external / not a bug (PO) | | | | `mockup-notes.md#ac01` / — |
+| AC01 | | local / display / external / not a bug (PO) / fixed on base (`<sha>`) | | | | `mockup-notes.md#ac01` / — |
 
 To code: <ACs>. External: <ACs> (still verified).
 

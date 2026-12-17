@@ -58,7 +58,7 @@ const COMMANDS: &[(&str, &str, &[&str])] = &[
     ("api", r#"get <path> | req <METHOD> <path> [json] --key <KEY> --approved "<label>" [--role r] [--fields a,b] [--max n]"#, &["key", "approved", "role", "fields", "max"]),
     ("check-boundaries", "[--since <ref>] [<file> ...]", &["since"]),
     ("check-i18n-keys", "[--since <ref>]", &["since"]),
-    ("related-tests", "[--run] <file> ...", &["run"]),
+    ("related-tests", "[--run] [--exclude <pattern>] <file> ...", &["run", "exclude"]),
     ("scoped-typecheck", "[--since <ref>] [--command <cmd>] [<file> ...]", &["since", "command"]),
     ("sample-px", "<png> <x,y,w,h> [...] [--ink #rrggbb]", &["ink"]),
     ("match-icon", "<design.svg> [--dir <folder>] [--top 5]", &["dir", "top"]),

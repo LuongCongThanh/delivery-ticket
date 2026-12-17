@@ -28,6 +28,7 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
    | code | slices with a changed / removed AC → `status: "todo"` (done ones too); a new slice for added ACs; continue phase 3 |
    | test-real / verify / review / g2, or ship with no ticket commit | as for code, then the later phases on the delta |
    | ship with no commit, every AC `unchanged` | docs only (section 7), staged with the ticket commit; `respec → ship` |
+   | ship with a commit, every AC `unchanged` | docs only; `respec → done` with an empty delta, and phase 7 commits them |
    | ship with a commit, or done | **delta loop**: new slices for the changed ACs, phases 3 → 7 on the delta, a second ticket commit (`update for <source> <new version>`), approved at G2 |
    | done, every AC `unchanged` | docs only; back to `done` (`respec → done` needs `respecFrom = "done"` and an empty delta) |
 
@@ -39,7 +40,7 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
    | 5 review | `code-review` on `git diff <delta.base> -- <delta.files>`; spec = the changed AC rows and their section 7 rows |
    | 6 ship | stage the delta files and docs |
 
-9. Move `state.sources` to the new versions: a linked document with `<dt> save-snapshot --name <source> --from <new file> --version <new version>`, the contract with `<dt> check-contract --accept`, the ticket with `<dt> set-state` (`version`, `snapshot`). Then run `<dt> check-source-fingerprint --key <KEY> --update`, transition from `respec` to the target with the table outcome as `--reason`, then clear `respecFrom`. `transition-state` clears `delta` at `ship → done`.
+9. Move `state.sources` to the new versions: a linked document with `<dt> save-snapshot --name <source> --from <new file> --version <new version>`, the contract with `<dt> check-contract --accept`, the ticket with `<dt> set-state` (`version`, `snapshot`). Then run `<dt> check-source-fingerprint --key <KEY> --update`, transition from `respec` to the target with the table outcome as `--reason`, then clear `respecFrom`. Every target but `ship` and `done` voids the earlier G2 approval: G2 is asked again. `transition-state` clears `delta` at `ship → done`.
 
 ## Test rules for a changed AC
 

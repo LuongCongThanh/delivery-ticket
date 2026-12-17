@@ -4,4 +4,4 @@ exit 1
 --- stderr
 ✖ commit-msg rejected:
   - the message mentions an AI tool or attribution (matched /\bclaude\b/): remove it
-  - subject "Claude did this" must match "<KEY>: <description>" (key: /[A-Z][A-Z0-9]+-\d+/)
+  - subject "Claude did this" must match "<KEY>: <description>" (key: /[A-Z][A-Z0-9]+-\d+/, or the key of a ticket under paths.state)

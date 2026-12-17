@@ -41,10 +41,10 @@
         "typecheck": { "type": "string" },
         "test": { "type": "string" },
         "testFiles": { "type": "string" },
-        "testExclude": { "type": "string", "description": "Added to the unit test command to leave out the tests in state.acceptedRedTests; {pattern} is their ids joined with | (Jest, Vitest, Go), {patternOr} joined with ' or ' (pytest -k). onboard --scan proposes one." },
+        "testExclude": { "type": "string", "description": "Added to the unit test command to leave out the tests in state.acceptedRedTests; {pattern} is a regular expression of their ids (Jest, Vitest, Go), {patternOr} the ids joined with ' or ' (pytest -k: test names only). onboard --scan proposes one." },
         "e2e": { "type": "string" },
         "e2eSpecs": { "type": "string" },
-        "e2eExclude": { "type": "string" },
+        "e2eExclude": { "type": "string", "description": "Added to commands.e2eSpecs to leave out the accepted red E2E tests; {pattern} and {patternOr} as in testExclude." },
         "dev": { "type": "string" }
       },
       "additionalProperties": { "type": "string" }

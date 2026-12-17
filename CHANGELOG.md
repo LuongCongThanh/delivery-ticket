@@ -8,11 +8,11 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 
 - **G2 after rework:** an earlier G2 approval no longer lets reworked code ship; entering `g2`, or leaving `respec` for work on the code, clears it.
 - **`slice-gate` after a commit:** without `--files` it also tests the files of the commits in `state.commits`; it used to select nothing and print `GATE GREEN`.
-- **`slice-gate --label verify` / `review-rN`:** a changed spec that was not passed with `--specs` turns the gate red when the plan lists one of its test ids in the E2E or Visual column. A spec with only real-API ids is left to test-real; a spec the plan does not name shows as a `SKIP e2e` row.
-- **Accepted red unit tests** are left out of the gate through the new `commands.testExclude`. `{pattern}` is the ids joined with `|` (Jest, Vitest, Go); `{patternOr}` joins them with ` or ` for `pytest -k "not ({patternOr})"`.
-- **Token check:** GitLab (`glpat-`), Slack (`xoxb-` …) and more GitHub token shapes are caught.
+- **`slice-gate --label verify` / `review-rN`:** a changed spec that was not passed with `--specs` turns the check red when the plan lists one of its test ids in the E2E or Visual column. A spec with only real-API ids is left to test-real; a spec the plan does not name shows as a `SKIP e2e` row.
+- **Accepted red unit tests** are left out of the gate through the new `commands.testExclude`. `{pattern}` is a regular expression of the ids (Jest, Vitest, Go), `{patternOr}` joins them with ` or ` for `pytest -k "not ({patternOr})"`. An id that cannot go into the option safely is refused, only when an option takes it.
+- **Token check:** GitLab (`glpat-`), Slack (`xoxb-<digits>-…`) and more GitHub token shapes are caught.
 - A `wip-commit` blocker passes `check-ac-trace`, as a `continue` one does.
-- The `commit-msg` hook accepts the key of any ticket under `paths.state`, so markdown tickets can be committed.
+- The `commit-msg` hook accepts the key of any ticket under `paths.state`, so markdown tickets can be committed. Projects get it with `install-hooks --upgrade --write` (ADR 0008).
 - A respec that changes no AC after the ticket commit can go on to `done`.
 - `check-ac-trace` finds a new, untracked test that the plan names by file name only.
 - `check-ac-trace` also checks a test id that ends a sentence (`TC-A-001.`); it used to skip it silently.
@@ -24,7 +24,7 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - `start-run` prints `HOOKS of this project run dt <version>` with the upgrade command when the project's hooks pin an older `dt`; the pin still moves only with `install-hooks --upgrade --write`.
 - CI installs pytest and runs a real pytest exclusion on the three systems.
 - Config `paths.overlay`: a file of the project's own rules, such as a project skill that runs this one. `start-run` prints `READ <file>` in every phase, so the rules apply even when the agent starts this skill directly; a missing file is `CONFIG INVALID`.
-- `start-run` prints `DOCS <entry>: <path>` for the project docs the phase reads (config `docs`: `domain` in spec and plan, `standards`, `testing` and `e2e` in code and review, `ticketFlow` and `prTemplate` in ship); a folder lists its files, and a missing path says so. Sub-agent prompts carry these lines.
+- `start-run` prints `DOCS <entry>: <path>` for the config `docs` entries the phase reads (`reference/rules.md` → *Project files the flow reads*); a folder lists its markdown files, sub-folders included, and a missing path says so. Sub-agent prompts carry these lines.
 - Config `git.pushRejected` (`merge`, default, or `rebase`): how phase 7 takes in the remote branch after a rejected push.
 
 ## 0.2.1 (2026-12-16)

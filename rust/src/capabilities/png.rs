@@ -271,7 +271,8 @@ mod tests {
         }
         let image = |raw: &[u8]| {
             let data = chunk(b"IDAT", &miniz_oxide::deflate::compress_to_vec_zlib(raw, 6));
-            let start = SIGNATURE.len() + 25;
+            // The IHDR chunk: length, type, 13 bytes of header, CRC.
+            let start = SIGNATURE.len() + 4 + 4 + 13 + 4;
             decode(&[&good[..start], &data, &chunk(b"IEND", &[])].concat())
         };
         assert!(image(&[0, 1, 2, 3]).is_ok());

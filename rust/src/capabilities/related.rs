@@ -251,8 +251,13 @@ pub fn run(cfg: &Value, a: &Args, usage: &str) -> Output {
     let tests: Vec<_> = selected.into_keys().collect();
     shell::check_names(&tests)?;
     println!("{}", lines.join("\n"));
-    let without = gate::exclude(cfg, "testExclude", a.get("exclude"))?;
-    let code = shell::inherit(&(shell::fill(command, &tests)? + &without))?;
+    let ids: Vec<&str> = a
+        .get("exclude")
+        .split('|')
+        .filter(|id| !id.is_empty())
+        .collect();
+    let exclude_suffix = gate::exclude(cfg, "testExclude", &ids)?;
+    let code = shell::inherit(&(shell::fill(command, &tests)? + &exclude_suffix))?;
     Ok((u8::try_from(code).unwrap_or(1), String::new()))
 }
 

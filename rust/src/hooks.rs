@@ -142,7 +142,7 @@ fn commit_message(raw: &str, cfg: &Value) -> Result<Vec<String>, String> {
             config::string(cfg, "/git/keyPattern"),
         );
         problems.push(format!(
-            r#"subject "{first}" must match "{format}" (key: /{key}/)"#
+            r#"subject "{first}" must match "{format}" (key: /{key}/, or the key of a ticket under paths.state)"#
         ))
     }
     Ok(problems)

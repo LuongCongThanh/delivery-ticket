@@ -168,15 +168,7 @@ fn phase_docs(cfg: &Value, phase: &str) -> Vec<String> {
         for path in paths.into_iter().filter(|p| !p.is_empty()) {
             let dir = Path::new(path);
             lines.push(if dir.is_dir() {
-                let mut files: Vec<String> = std::fs::read_dir(dir)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .filter_map(|e| e.file_name().into_string().ok())
-                    .filter(|n| n.ends_with(".md"))
-                    .collect();
-                files.sort();
-                format!("DOCS {name}: {path} ({})", files.join(", "))
+                format!("DOCS {name}: {path} ({})", markdown_files(dir).join(", "))
             } else if dir.is_file() {
                 format!("DOCS {name}: {path}")
             } else {
@@ -185,6 +177,28 @@ fn phase_docs(cfg: &Value, phase: &str) -> Vec<String> {
         }
     }
     lines
+}
+/// The markdown files under `dir`, in sub-folders too, as paths relative to it.
+fn markdown_files(dir: &Path) -> Vec<String> {
+    let mut found = vec![];
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(folder) = todo.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                todo.push(path)
+            } else if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+            {
+                if let Ok(rel) = path.strip_prefix(dir) {
+                    found.push(rel.to_string_lossy().replace('\\', "/"))
+                }
+            }
+        }
+    }
+    found.sort();
+    found
 }
 fn source_line(s: &Value) -> Option<String> {
     let sources = s["sources"].as_object()?;
@@ -251,7 +265,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     out.extend(problems.iter().map(|s| format!("CONFIG INVALID {s}")));
     if config::command(&cfg, "testExclude").is_none() {
         if let Some((runner, option)) = crate::onboard::exclude_option() {
-            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it a test the user accepted red still turns the gate red"))
+            out.push(format!("CONFIG SUGGEST commands.testExclude ({runner}): {option}: without it a test the user accepted red still turns the slice check red"))
         }
     }
     if agent == "unknown" {

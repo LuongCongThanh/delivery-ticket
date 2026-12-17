@@ -1264,6 +1264,15 @@ fn verify_is_red_for_a_planned_e2e_spec_it_was_not_given() {
     gate(&["--specs", "e2e/shown.spec.ts,e2e/visual.spec.ts"])
         .has("GREEN e2e")
         .lacks(red);
+    // A path written another way names the same spec.
+    gate(&["--specs", "./e2e/shown.spec.ts,e2e\\visual.spec.ts"])
+        .has("GREEN e2e")
+        .lacks(red);
+    // Without a readable spec the specs cannot be sorted: red, not a quiet SKIP.
+    std::fs::remove_file(p.path("docs/tickets/PROJ-1/PROJ-1-spec.md")).unwrap();
+    gate(&[])
+        .code(1)
+        .has("RED   e2e — cannot read the plan to sort the changed specs not given with --specs (");
     // Without a command to run them, a spec cannot be asked for.
     let p2 = project(
         json!({"commands":{"testFiles":"echo t {files}"}}),
@@ -1308,10 +1317,30 @@ fn an_accepted_red_unit_test_is_left_out_of_the_gate() {
         .has("SKIP  accepted red tests — commands.testExclude is not configured");
     p.write(STATE, accepted("TC-A-001"));
     p.dt(&args("slice-gate", &gate)).lacks("testExclude");
-    p.write(STATE, accepted("costs $5"));
+    // An id no option takes never reaches a shell: the gate runs.
+    p.write(STATE, accepted("can't pay $5"));
     p.dt(&args("slice-gate", &gate))
-        .code(2)
-        .has("acceptedRedTests");
+        .code(0)
+        .has("SKIP  accepted red tests");
+    config["commands"]["testExclude"] = json!("-t \"^(?!.*({pattern}))\"");
+    p.write("delivery.config.json", pretty(&config));
+    for id in ["costs $5", "a|b"] {
+        p.write(STATE, accepted(id));
+        p.dt(&args("slice-gate", &gate))
+            .code(2)
+            .has("acceptedRedTests: cannot safely pass");
+    }
+    // A title is matched literally, not as a regular expression.
+    p.write(STATE, accepted("total (rounded) can't drift"));
+    p.dt(&args("slice-gate", &gate)).code(0);
+    let log = gate_log("it-accepted", "tests");
+    assert!(
+        log.lines()
+            .next()
+            .unwrap()
+            .ends_with(r#" -t "^(?!.*(total \(rounded\) can't drift))""#),
+        "{log}"
+    );
 }
 
 #[test]
@@ -1333,6 +1362,40 @@ fn pytest_gets_the_accepted_ids_joined_with_or() {
             .ends_with(" -k \"not (TC_A_001 or old_rounding)\""),
         "{log}"
     );
+    // pytest -k takes names, not titles with spaces.
+    p.write(
+        STATE,
+        state(json!({"acceptedRedTests":[{"id":"old rounding"}]})),
+    );
+    p.dt(&args("slice-gate", &gate))
+        .code(2)
+        .has("cannot go into a pytest -k expression");
+}
+
+#[test]
+fn related_tests_checks_the_ids_it_is_given() {
+    let config = json!({"commands":{"testFiles":"echo RAN {files}","testExclude":"-t \"^(?!.*({pattern}))\""}});
+    let p = project(config, &[]);
+    p.write("src/discount.test.js", "import './discount'");
+    p.dt(&[
+        "related-tests",
+        "--run",
+        "--exclude",
+        "x\"; echo broke; \"",
+        "src/discount.js",
+    ])
+    .code(2)
+    .has("cannot safely pass")
+    .lacks("RAN");
+    p.dt(&[
+        "related-tests",
+        "--run",
+        "--exclude",
+        "old (rounding)|TC-A-001",
+        "src/discount.js",
+    ])
+    .code(0)
+    .has(r#"(?!.*(old \(rounding\)|TC-A-001))"#);
 }
 
 /// The Python that has pytest: `DT_TEST_PYTHON` (CI sets it, so a broken install fails the test), else `python` or
@@ -1449,7 +1512,12 @@ fn token_shapes_of_each_service_are_caught() {
             .code(1)
             .has("token-shaped text");
     }
-    for text in ["glpat-short", "the xoxb- prefix", "myghp_"] {
+    for text in [
+        "glpat-short",
+        "the xoxb- prefix",
+        "myghp_",
+        "xoxo-see-you-at-the-party-tonight",
+    ] {
         p.write(STATE, state(json!({"notes":{"n":text}})));
         p.dt(&args("check-state", &[])).code(0);
     }

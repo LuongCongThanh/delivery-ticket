@@ -107,6 +107,11 @@ pub fn deliverable(value: &str) -> bool {
 pub fn filled(value: &str) -> bool {
     !matches!(value.trim(), "" | "—" | "–" | "-")
 }
+/// Whether `text` holds the test id `id` as a whole id: `TC-A-001` is not found in `TC-A-0010`.
+pub fn has_id(text: &str, id: &str) -> bool {
+    text.match_indices(id)
+        .any(|(i, _)| !text[i + id.len()..].starts_with(|c: char| c.is_ascii_digit()))
+}
 pub fn expand(input: &str, ac: bool) -> Result<Vec<String>, String> {
     let (range, id) = if ac {
         (r"(AC)([0-9]+)\s*[-–]\s*AC([0-9]+)", r"AC[0-9]+")
@@ -176,7 +181,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_ids_are_whole_ids_and_ranges() {
+    fn ids_are_whole_ids_and_ranges() {
         let ids = |s: &str| expand(s, false).unwrap().join(" ");
         assert_eq!(ids("TC-A-001..003: x"), "TC-A-001 TC-A-002 TC-A-003");
         assert_eq!(ids("TC-A-001, TC-A-001 and TC-B-2"), "TC-A-001 TC-B-2");

@@ -155,10 +155,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, since: &str, no_real: bool) -> Out
         ]
         .join(" ");
         for tc in expand(&columns, false)? {
-            if !e2e
-                .match_indices(&tc)
-                .any(|(i, _)| !e2e[i + tc.len()..].starts_with(|c: char| c.is_ascii_digit()))
-            {
+            if !crate::docs::has_id(&e2e, &tc) {
                 errors.push(format!("{id}: {tc} not found in the ticket's E2E files"));
             }
         }

@@ -475,10 +475,11 @@ fn start_run_lists_the_project_docs_of_each_phase() {
     p.write("docs/conventions/b-api.md", "x");
     p.write("docs/conventions/a-style.md", "x");
     p.write("docs/conventions/notes.txt", "x");
+    p.write("docs/conventions/backend/API.MD", "x");
     p.write("docs/testing.md", "x");
     p.dt(&run)
         .line("DOCS standards: CONTRIBUTING.md")
-        .line("DOCS standards: docs/conventions/ (a-style.md, b-api.md)")
+        .line("DOCS standards: docs/conventions/ (a-style.md, b-api.md, backend/API.MD)")
         .line("DOCS testing: docs/testing.md")
         .lacks("DOCS domain")
         .lacks("codeReview");

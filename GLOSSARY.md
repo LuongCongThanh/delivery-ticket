@@ -72,6 +72,10 @@ _Avoid_: feature branch, target branch
 
 ## Project fit
 
+**Project overlay**:
+The project's own rules on top of the flow, in one file the flow reads in every phase; where the two differ, the overlay wins.
+_Avoid_: fork, project copy of the skill
+
 **Capability**:
 An optional module of the flow (i18n, e2e, real-api, …) that is on only when the project has what it needs.
 _Avoid_: plugin, feature, extension

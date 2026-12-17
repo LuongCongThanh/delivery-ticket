@@ -140,6 +140,52 @@ fn gotchas(cfg: &Value) -> Vec<String> {
         .map(|name| format!("READ {dir}/{name}"))
         .collect()
 }
+/// The config `docs` entries each phase reads, in the order a phase needs them.
+const PHASE_DOCS: &[(&str, &[&str])] = &[
+    ("spec", &["domain"]),
+    ("respec", &["domain"]),
+    ("plan", &["standards", "domain"]),
+    ("code", &["standards", "testing", "e2e"]),
+    ("test-real", &["testing", "e2e"]),
+    ("verify", &["testing", "e2e"]),
+    ("review", &["standards", "testing", "e2e"]),
+    ("ship", &["ticketFlow", "prTemplate"]),
+];
+/// `DOCS <entry>: <path>` for each project doc of this phase; a folder lists its markdown files, so the agent opens
+/// the ones its work touches instead of all of them.
+fn phase_docs(cfg: &Value, phase: &str) -> Vec<String> {
+    let names = PHASE_DOCS
+        .iter()
+        .find(|(p, _)| *p == phase)
+        .map_or(&[][..], |(_, names)| names);
+    let mut lines = vec![];
+    for name in names {
+        let value = &cfg["docs"][*name];
+        let paths: Vec<&str> = match value {
+            Value::String(path) => vec![path.as_str()],
+            _ => items(value).iter().filter_map(Value::as_str).collect(),
+        };
+        for path in paths.into_iter().filter(|p| !p.is_empty()) {
+            let dir = Path::new(path);
+            lines.push(if dir.is_dir() {
+                let mut files: Vec<String> = std::fs::read_dir(dir)
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .filter_map(|e| e.file_name().into_string().ok())
+                    .filter(|n| n.ends_with(".md"))
+                    .collect();
+                files.sort();
+                format!("DOCS {name}: {path} ({})", files.join(", "))
+            } else if dir.is_file() {
+                format!("DOCS {name}: {path}")
+            } else {
+                format!("DOCS {name}: {path} (not found: fix config docs.{name})")
+            });
+        }
+    }
+    lines
+}
 fn source_line(s: &Value) -> Option<String> {
     let sources = s["sources"].as_object()?;
     let mut parts = vec![];
@@ -239,6 +285,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
             "NO STATE for {key}: phase 1 (story → 1-spec, bug → 1-bug)"
         ));
         out.push(read("phases/1-spec.md"));
+        out.extend(phase_docs(&cfg, "spec"));
         if missing {
             out.push(read("reference/companion-skills.md"))
         }
@@ -352,6 +399,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     if let Some(file) = phase_file(phase, s["type"] == "bug").filter(|_| phase != "done") {
         out.push(read(file))
     }
+    out.extend(phase_docs(&cfg, phase));
     if matches!(phase, "code" | "verify" | "review") {
         out.extend(gotchas(&cfg))
     }

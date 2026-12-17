@@ -459,3 +459,37 @@ fn push_rejected_takes_merge_or_rebase_only() {
     );
     p.dt(&run).code(1).has("CONFIG INVALID git.pushRejected");
 }
+
+#[test]
+fn start_run_lists_the_project_docs_of_each_phase() {
+    let run = ["start-run", "--key", "PROJ-1", "--agent", "codex"];
+    let docs = json!({"docs":{
+        "standards":["CONTRIBUTING.md","docs/conventions/"],
+        "testing":"docs/testing.md",
+        "domain":"docs/business/",
+        "ticketFlow":"docs/ticket-flow.md",
+        "codeReview":"docs/code-review.md"
+    }});
+    let p = ticket(docs, json!({"phase":"code"}));
+    p.write("CONTRIBUTING.md", "x");
+    p.write("docs/conventions/b-api.md", "x");
+    p.write("docs/conventions/a-style.md", "x");
+    p.write("docs/conventions/notes.txt", "x");
+    p.write("docs/testing.md", "x");
+    p.dt(&run)
+        .line("DOCS standards: CONTRIBUTING.md")
+        .line("DOCS standards: docs/conventions/ (a-style.md, b-api.md)")
+        .line("DOCS testing: docs/testing.md")
+        .lacks("DOCS domain")
+        .lacks("codeReview");
+
+    p.write(STATE, state(json!({"phase":"ship"})));
+    p.dt(&run)
+        .line("DOCS ticketFlow: docs/ticket-flow.md (not found: fix config docs.ticketFlow)")
+        .lacks("DOCS standards");
+
+    std::fs::remove_file(p.path(STATE)).unwrap();
+    p.dt(&run)
+        .has("NO STATE for PROJ-1")
+        .line("DOCS domain: docs/business/ (not found: fix config docs.domain)");
+}

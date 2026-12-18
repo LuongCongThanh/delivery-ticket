@@ -103,16 +103,68 @@ fn no_javascript_is_left() {
     }
 }
 
+// Match the ATX headings used here, preserving Vietnamese accents.
+fn heading_ids(text: &str) -> Vec<String> {
+    let mut fence: Option<&str> = None;
+    let mut ids = Vec::new();
+    for line in text.lines().map(str::trim_start) {
+        if let Some(marker) = fence {
+            if line.starts_with(marker) {
+                fence = None;
+            }
+            continue;
+        }
+        if let Some(marker) = ["```", "~~~"].into_iter().find(|m| line.starts_with(m)) {
+            fence = Some(marker);
+            continue;
+        }
+        let Some((prefix, title)) = line.split_once(' ') else {
+            continue;
+        };
+        if (1..=6).contains(&prefix.len()) && prefix.chars().all(|c| c == '#') {
+            let id: String = title
+                .trim()
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | ' '))
+                .collect();
+            ids.push(id.replace(' ', "-"));
+        }
+    }
+    ids
+}
+
+#[test]
+fn heading_links_ignore_code_samples_and_keep_accents() {
+    assert_eq!(
+        heading_ids("```bash\n# Example\n```\n## Kiểm tra `dt`\n"),
+        ["kiểm-tra-dt"]
+    );
+}
+
 #[test]
 fn links_between_documents_resolve() {
-    let link = Regex::new(r"\]\(([^)#:]+)(?:#[^)]*)?\)").unwrap();
+    let link = Regex::new(r"\]\(([^)#:]*)(?:#([^)]+))?\)").unwrap();
     for (file, text) in documents() {
         if !file.ends_with(".md") || file.starts_with("templates/") {
             continue;
         }
+        let source = skill().join(&file);
         for c in link.captures_iter(&text) {
-            let target = skill().join(&file).parent().unwrap().join(&c[1]);
+            let target = if c[1].is_empty() {
+                source.clone()
+            } else {
+                source.parent().unwrap().join(&c[1])
+            };
             assert!(target.exists(), "{file}: {}", &c[1]);
+            if let Some(anchor) = c.get(2) {
+                let body = fs::read_to_string(&target).unwrap();
+                assert!(
+                    heading_ids(&body).iter().any(|id| id == anchor.as_str()),
+                    "{file}: missing heading in {}",
+                    &c[0]
+                );
+            }
         }
     }
 }

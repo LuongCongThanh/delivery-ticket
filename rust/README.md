@@ -43,7 +43,7 @@ Unit tests sit beside pure logic. `tests/it/` runs the real executable in throwa
 
 `tests/golden/` records output, exit code and file changes per case. The cases that existed in JavaScript were recorded from it before it was removed, so they are the compatibility contract with older projects. `DT_BLESS=1 cargo test` rewrites them: review that diff, because every changed line is a change users see.
 
-`tests/it/docs.rs` fails when a document names a `dt` command or option that does not exist, when a link is broken, or when the versions in `SKILL.md` and `Cargo.toml` differ.
+`tests/it/docs.rs` fails when a document names a `dt` command or option that does not exist, when a local link or heading anchor is broken, or when the versions in `SKILL.md` and `Cargo.toml` differ.
 
 ### Stricter than the JavaScript version
 

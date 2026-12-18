@@ -11,19 +11,19 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
 3. **Classify each AC:** `added` / `changed` / `removed` / `unchanged`. Wording-only edits that keep the behaviour → `unchanged`, quoted in the change log. A changed AC may also change its owner.
 4. **Impact map** for every non-`unchanged` AC, from the plan's test and slice tables (lite: spec section 6): code files and tests tied to the AC; slices containing it; section 5 decisions the new text contradicts; shared-environment writes not yet approved; external dependencies → request if not ready; evidence whose test, code or screen moves → `delta.tcs` (a `removed` AC's evidence goes at the next collect).
 5. **Update the spec.** Over 7.5 KB → first merge superseded section 5 rows and older section 7 rows into one line each. AC table and API table to the new version; header version; one section 7 row per change. Contradicted section 5 decisions → mark `superseded by <version>`, keep the row. Update the plan (or spec section 6) for the affected ACs only.
-6. **Gate GΔ** (SKILL.md → *Gates*): change log per AC, impact map, slices / phases that reopen, new writes, external requests, and new open questions (`grilling` only for real gaps). Every AC `unchanged` → one question: take the new version in with no code change. Never change code before approval.
+6. **Choose the gate.** If `respecFrom` is `spec`, `plan` or `g1`, finish any missing spec rows and route the revised plan to G1. Skip step 7, leave `delta` null and continue at step 8. For a blocked ticket use the affected blocker’s `resumePhase` to select the branch. If several blockers point to different phases, resolve the active blocker first.
+
+   **Gate GΔ after G1** (SKILL.md → *Gates*): change log per AC, impact map, slices / phases that reopen, new writes, external requests, and new open questions (`grilling` only for real gaps). Every AC `unchanged` → one question: take the new version in with no code change. Never change code before approval.
 7. **Delta scope.** On approval write `state.delta`: `{ "acs", "files", "tests", "tcs", "base" }` from the impact map. `base` = the last ticket commit after ship, else a tree of the work tree taken now:
 
-   ```bash
-   cp .git/index .delivery/<key>/respec.index && GIT_INDEX_FILE=.delivery/<key>/respec.index git add -A && GIT_INDEX_FILE=.delivery/<key>/respec.index git write-tree; rm .delivery/<key>/respec.index
-   ```
+   Create a temporary Git index outside the working tree. Set `GIT_INDEX_FILE` to its absolute, initially unused path for these commands only. Initialize it with `git read-tree HEAD` (or `git read-tree --empty` for an unborn branch). Stage only the reviewed ticket paths with `git --literal-pathspecs add -A -- <paths>`, including new files and tracked deletions. Use the tree ID from `git write-tree` as `base`. On success or failure restore the previous environment and remove only this temporary index. Verify the real staging area is unchanged before continuing.
 
-   Until the respec is done, every later phase works on `state.delta` only.
+   Limit edits to `state.delta`. Full verification still covers the ticket.
 8. **Reopen** per `state.respecFrom`:
 
    | Interrupted at | Then |
    | --- | --- |
-   | spec / plan / g1 | finish the plan with the new ACs; G1 covers everything, no GΔ, no delta |
+   | spec / plan / g1 | return to `plan` to finish the plan with the new ACs and present G1 |
    | blocked | the row of the blockers' `resumePhase`; store it as `respecFrom` |
    | code | slices with a changed / removed AC → `status: "todo"` (done ones too); a new slice for added ACs; continue phase 3 |
    | test-real / verify / review / g2, or ship with no ticket commit | as for code, then the later phases on the delta |
@@ -36,7 +36,7 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
    | --- | --- |
    | 3 code | slice check with `--files <delta.files>`, final check too |
    | test-real | only `delta.tcs` |
-   | 4 verify | re-collect only `delta.tcs`; removed ACs' evidence deleted |
+   | 4 verify | run full verify without `--files`, refresh evidence for `delta.tcs` and delete removed ACs’ evidence |
    | 5 review | `code-review` on `git diff <delta.base> -- <delta.files>`; spec = the changed AC rows and their section 7 rows |
    | 6 ship | stage the delta files and docs |
 
@@ -52,5 +52,5 @@ Entered when the source check (SKILL.md → *Source check*) finds a newer versio
 ## Done when
 
 - Every non-`unchanged` AC has an impact row and a section 7 row.
-- GΔ is answered; `state.delta` holds the impact map.
+- Before G1, the revised plan is queued with `delta` null. After G1, GΔ is answered and `state.delta` holds the impact map.
 - `state.sources` holds the new versions.

@@ -1,22 +1,56 @@
 # delivering-tickets
 
-Skill đưa một ticket (Jira, GitHub issue hoặc file markdown) đi hết vòng: spec → plan → code → verify → review → ship → done. Chạy được với Claude Code, Codex và GitHub Copilot. Thuật ngữ: [GLOSSARY.md](GLOSSARY.md). Cách skill vận hành: [SKILL.md](SKILL.md).
+Dùng Claude Code, Codex hoặc GitHub Copilot để xử lý một ticket Jira, GitHub issue hoặc file Markdown từ lúc đọc yêu cầu đến khi push. Công cụ `dt` lưu tiến độ trong project để bạn có thể tiếp tục ở phiên khác.
 
-## Kiểm chứng từ 0.4.0
+## Bắt đầu
 
-- `dt onboard --scan` liệt kê skill trong project và cảnh báo khi các file hướng dẫn dùng lệnh test khác nhau hoặc có nhiều lockfile. Xác minh ngữ cảnh trước khi sửa.
-- `dt verification-plan --key PROJ-260` xem trước các bước. Xem [quy tắc theo đường dẫn](reference/verification.md) để khai báo `gate.verification` cho từng project.
-- `dt slice-gate --key PROJ-260 --label verify --trace` ghi `verification.json` bên cạnh state. Truyền thêm `--specs` khi ticket có E2E. Thiếu lệnh cho kiểm tra bắt buộc sẽ làm gate đỏ.
-- `dt check-verification --key PROJ-260` kiểm tra kết quả và thay đổi kể từ lần verify. Ticket cũ có slice cần chạy lại verify nếu chưa có bản ghi. Sau khi sửa code, cập nhật evidence và review lại trước G2.
-- `dt metrics --last 10` đọc 10 ticket theo thời gian sửa state gần nhất. [Cách tính](reference/state.md#delivery-metrics) giải thích dữ liệu thiếu và thời gian chờ.
+Nếu chưa cài skill, xem [cách cài nhanh](#cài-nhanh-bằng-một-lệnh). Mở agent tại thư mục gốc project và chọn một trong các cách sau.
 
-## Làm việc giữa các agent từ 0.3.0
+| Agent | Ví dụ |
+| --- | --- |
+| Codex | `$delivering-tickets PROJ-260` |
+| Claude Code | `/delivering-tickets https://github.com/org/repo/issues/45` |
+| GitHub Copilot | `Use the /delivering-tickets skill for docs/tickets/login.md` |
 
-Dùng cùng thư mục làm việc, branch và mã ticket. Khi chuyển agent, chờ phiên trước lưu tiến độ và ngừng ghi. Phiên mới đọc `HANDOFF`, kiểm tra các quyết định và tiếp tục từ `next`. Nếu không xác định được agent, chạy lại `dt start-run --key PROJ-260 --agent codex` với tên phù hợp (`claude`, `codex` hoặc `copilot`). Xem [quy tắc thực thi](reference/runtime.md).
+Bạn cũng có thể nói “làm ticket PROJ-260” hoặc “làm tiếp #45”. Lần đầu, agent quét project và trình cấu hình để bạn duyệt trước khi ghi. Thêm `--onboard` để rà lại cấu hình. [Hướng dẫn onboarding](reference/onboarding.md) mô tả từng bước.
 
-`dt companion --agent codex` kiểm kê tên skill. `dt companion --agent codex --name tdd` kiểm tra nội dung `SKILL.md` theo [tệp khóa](config/companions.lock.json) và trả về đúng đường dẫn cần đọc. Cập nhật bộ companion độc lập có thể gây `DRIFT`. Khi đó xem [cách xử lý](reference/companion-skills.md). Chỉ bước sử dụng skill bị ảnh hưởng.
+| Khi agent dừng | Bạn cần quyết định gì? |
+| --- | --- |
+| G1 | Duyệt phạm vi, kế hoạch, cách kiểm thử và cách push. |
+| GΔ | Nếu nguồn thay đổi sau G1, xác nhận yêu cầu mới và công việc bị ảnh hưởng. Trước đó, G1 bao gồm cả thay đổi này. |
+| G2 | Xem bằng chứng, kết quả review, thay đổi còn mở và nội dung commit. Đồng ý cho phép commit và push theo phương án đã duyệt. |
 
-Khi có việc mới tại G2, ticket quay lại code, kiểm thử, verify và review trước khi xin duyệt lại. Xem [bộ tình huống kiểm thử](evals/README.md).
+Nếu bạn yêu cầu sửa thêm tại G2, agent quay lại code, kiểm thử và review rồi xin duyệt lại. Khi đổi agent, chờ phiên trước lưu tiến độ và dừng ghi. Mở cùng thư mục, giữ đúng nhánh và dùng lại mã ticket. Phiên mới khôi phục các quyết định đã lưu và hỏi tiếp những điểm còn mở.
+
+## Kiểm tra một ticket
+
+Các ví dụ sau dùng bản cài global. Với bản cài theo project, thay thư mục home bằng thư mục gốc project. Chạy từ thư mục gốc project đã cấu hình.
+
+```powershell
+$dt = Join-Path $HOME '.agents/skills/delivering-tickets/bin/dt.exe'
+& $dt verification-plan --key PROJ-260
+& $dt check-verification --key PROJ-260
+& $dt metrics --key PROJ-260
+```
+
+```bash
+dt="$HOME/.agents/skills/delivering-tickets/bin/dt"
+"$dt" verification-plan --key PROJ-260
+"$dt" check-verification --key PROJ-260
+"$dt" metrics --key PROJ-260
+```
+
+`verification-plan` xem trước các bước. `check-verification` kiểm tra bản ghi hiện có. Cả hai lệnh đều không chạy test. Để tạo bản ghi, agent chạy [phase 4](phases/4-verify.md) với toàn bộ ticket và các E2E spec trong kế hoạch. Lần chạy có `--files` chỉ tạo báo cáo riêng trong `logs/gate/verify-partial/`.
+
+| Kết quả | Cách xử lý |
+| --- | --- |
+| `NOT_RUN` | Xem `required` và lý do trong `verification.json`. Bổ sung lệnh hoặc test còn thiếu nếu bắt buộc. Nếu chưa có bản ghi, chạy verify đầy đủ. |
+| `STALE` hoặc thiếu báo cáo | Kiểm tra thay đổi, chạy lại verify đầy đủ và cập nhật bằng chứng trước khi duyệt. |
+| `VERIFICATION OK` | Bản ghi khớp với các đầu vào mà CLI kiểm tra. Xem thêm từng tiêu chí nghiệm thu trong báo cáo trước G2. |
+| `AGENT unknown` | Chạy lại `start-run` với `--agent codex`, `--agent claude` hoặc `--agent copilot`. |
+| `COMPANION DRIFT` | Kiểm tra bản `SKILL.md` theo [hướng dẫn xử lý companion](reference/companion-skills.md#resolution-failures). |
+
+Xem [quy tắc kiểm chứng theo đường dẫn](reference/verification.md), [cách tính metrics](reference/state.md#delivery-metrics), [bộ tình huống đánh giá](evals/README.md), [thuật ngữ](GLOSSARY.md) và [hướng dẫn dành cho agent](SKILL.md).
 
 ## Yêu cầu
 
@@ -149,31 +183,20 @@ Khởi động lại phiên agent sau khi cài, vì agent nạp skill lúc bắt
 ### 5. Xác nhận
 
 ```bash
-bin/dt install --check   # mọi dòng là OK
+bin/dt install --check   # kiểm tra các liên kết và tên companion
 ```
 
-## Dùng trong một project
+## Kiểm tra cấu hình project và hook
 
-Mở agent ở thư mục gốc project rồi gọi skill với ticket:
-
-```text
-/delivering-tickets PROJ-260
-/delivering-tickets https://github.com/org/repo/issues/45
-/delivering-tickets docs/tickets/login.md
-```
-
-Hoặc nói tự nhiên: "làm ticket PROJ-260", "làm tiếp #45".
-
-Lần đầu trong một project (chưa có `delivery.config.json`), skill chạy onboarding ([reference/onboarding.md](reference/onboarding.md)): quét project, đề xuất bảng cấu hình, và chỉ ghi file sau khi bạn duyệt. Muốn onboarding lại: thêm `--onboard`.
-
-Các lệnh onboarding có thể chạy tay từ thư mục gốc project (`<skill>` = đường dẫn tới skill, ví dụ `~/.agents/skills/delivering-tickets`):
+Từ thư mục gốc project, dùng biến `dt` đã khai báo ở [phần kiểm tra ticket](#kiểm-tra-một-ticket). Lệnh scan đọc project và in kết quả. Sau khi đã có cấu hình, dùng `onboard --verify` để kiểm tra cấu hình và các đường dẫn.
 
 ```bash
-<skill>/bin/dt onboard --scan > .delivery/onboarding-scan.json
-<skill>/bin/dt install-hooks --guards commit-msg,pre-commit,pre-push --agent-hooks claude   # in kế hoạch
-<skill>/bin/dt install-hooks --guards commit-msg,pre-commit,pre-push --agent-hooks claude --write
-<skill>/bin/dt onboard --verify
+"$dt" onboard --scan
+"$dt" onboard --verify
+"$dt" install-hooks --guards commit-msg,pre-commit,pre-push --agent-hooks claude
 ```
+
+Lệnh cuối chỉ in kế hoạch. Bỏ `--agent-hooks claude` nếu project chỉ dùng Git hook. Thêm `--write` sau khi đã duyệt kế hoạch. Trong PowerShell, thay `"$dt"` đầu mỗi dòng bằng `& $dt`.
 
 Git hook chạy qua `.delivery/hooks/dt.sh` với đúng phiên bản `dt` ghi trong `.delivery/hooks/dt.lock`. Commit cả thư mục này. Mỗi người clone project chạy một lần lệnh dưới đây, không cần cài skill hay agent:
 
@@ -192,7 +215,7 @@ Ticket đang làm dở, `state.json` và `delivery.config.json` dùng tiếp đ�
 
 ## Cập nhật
 
-Trong agent, gọi `/delivering-tickets --update`. Hoặc chạy trong terminal:
+Dùng cú pháp gọi skill của agent với `--update` thay cho mã ticket. Bạn cũng có thể cập nhật từ terminal.
 
 ```bash
 ~/.agents/skills/delivering-tickets/bin/dt update --check   # chỉ xem có bản mới không (exit code 1 khi có)
@@ -203,7 +226,7 @@ Trong agent, gọi `/delivering-tickets --update`. Hoặc chạy trong terminal:
 & "$HOME\.agents\skills\delivering-tickets\bin\dt.exe" update
 ```
 
-Lệnh này đưa skill, `dt` và companion skill lên bản phát hành mới nhất, rồi in những thay đổi kể từ bản đang dùng. Chạy xong, khởi động lại phiên agent.
+Lệnh cập nhật lấy bản phát hành của skill và `dt`. Một commit mới trên `main` có thể chưa có trong bản phát hành. Bộ companion được quản lý riêng và từng `SKILL.md` được đối chiếu với [tệp khóa](config/companions.lock.json) khi sử dụng. Chạy xong, khởi động lại phiên agent.
 
 - **Nhiều repo, nhiều máy**: bản global dùng chung cho mọi project, nên mỗi máy chỉ cần chạy một lần. Project nào cài skill riêng thì chạy thêm ở thư mục gốc project: `.agents/skills/delivering-tickets/bin/dt update --project`.
 - **Bản cài cũ chưa có lệnh `update`**: chạy lại lệnh cài một dòng ở trên, một lần.

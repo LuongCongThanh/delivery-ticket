@@ -22,7 +22,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    <dt> test-titles --base <base> > .delivery/<key>/logs/review-test-titles.txt
    ```
 
-   Confirm both diffs are non-empty. A test-only ticket leaves `review-spec.diff` empty: Spec then reads the standards diff + titles. Respec: `<base>` = `delta.base`, paths = `delta.files`.
+   Confirm the Standards diff covers the ticket files. For a test-only ticket, Spec uses the Standards diff and test index to locate assertions. Otherwise confirm the Spec diff includes the affected production code. Respec: `<base>` = `delta.base`, paths = `delta.files`.
 3. **Review.** Apply the `code-review` companion in every mode. Use its Standards and Spec criteria with the following execution order, which overrides its parallelism requirement. Prefer two fresh parallel workers (`parallel`), then two fresh workers in sequence (`sequential`), then two separate main-session passes (`main`). Save Standards before starting Spec in sequential or main mode. Keep each axis on its assigned inputs. Record the actual mode in the report and disclose shared context in main mode. Give it, so it does not look for an issue tracker:
    - fixed point `<base>` and the diff files of step 2 instead of its own diff: Standards reads `review-standards.diff`, Spec reads `review-spec.diff` and uses `review-test-titles.txt` to open each mapped test body and its assertion helpers;
    - spec: `docs/tickets/<KEY>/<KEY>-spec.md` (+ plan when full, + API contract) and `state.userRequested` (in scope, not creep);
@@ -39,7 +39,9 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    - report only: smells, pre-existing issues, points for the product owner or another team. Ask before reverting anything in `state.userRequested`.
    - each fix: regression test first when there is a seam.
    - round check, once per round: `<dt> slice-gate --key <KEY> --label review-r<n> --trace [--specs <the ticket's E2E specs>]`, with every changed spec the plan names (phase 4 step 1); changed UI → re-record its evidence (phase 4 steps 2–3).
-6. After any fix, rerun phase 4 checks and refresh evidence for the final tree while staying in review. Recheck affected assertions and findings against the updated diff. Run `<dt> check-verification --key <KEY>` before G2. **Write** the report section *Code review* within the report's size cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
+6. **Verify the final changes.** After fixes, repeat [phase 4](4-verify.md) checks and evidence collection while staying in review. Recheck affected assertions and findings against the updated diff. Run `<dt> check-verification --key <KEY>` and resolve [stale or missing evidence](../reference/verification.md#freshness-and-recovery).
+
+   **Write** the report section *Code review* within the report's size cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
 7. **G2** (main session, SKILL.md → *Gates*):
    1. Record observed session totals per [delivery metrics](../reference/state.md#delivery-metrics) before approval. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
    2. `<dt> transition-state --key <KEY> --to g2 --next "present G2" --reason "review complete"`.
@@ -49,4 +51,4 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
 
 ## Done when
 
-Every mechanical check is green, every finding has a verdict in the report, at most 2 fix rounds ran and the last round check is green, and G2 is answered with `gates.g2` and `phase: "ship"` stored.
+Every mechanical check is green, every finding has a verdict in the report, each review cycle used at most two fix rounds and any final round check is green, and G2 is answered with `gates.g2` and `phase: "ship"` stored.

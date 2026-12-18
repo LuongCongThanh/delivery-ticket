@@ -13,7 +13,7 @@ On `HANDOFF`, a new session or missing session ID, read `state.json`, the curren
 - `COMMITS STALE` (a squash or rebase replaced the ticket's commits) → `<dt> set-state --set commits='[{"sha":"<HEAD sha>","date":"<its %aI author date>","note":"replaces <old sha>: <subject>"}]'` with the commits it lists on HEAD that hold this ticket's code, before anything else.
 - `STATE MISMATCH` (phase spec / plan / g1, yet the ticket's commits are on origin) → a state rebuilt after delivery, unless the user started a re-delivery. Repair `commits`, `mode`, `respecFrom=done` and each approved gate with `<dt> set-state --restore-gate g1=<date> --evidence "<spec section 5 row or report line>"`; then a source change goes to respec, none → done.
 - `SLICE OPEN` → when the agent can list its running sub-agents, do so first; a running one on that slice owns it until it returns. A local worker list cannot rule out another host. If ownership remains unclear, ask whether another session is working on it.
-- `COMPANION MISSING <name>` → `reference/companion-skills.md` → *Missing skill*.
+- `COMPANION MISSING`, `UNVERIFIED` or `DRIFT` at point of use → [resolution failures](companion-skills.md#resolution-failures).
 
 ## Then by phase
 
@@ -21,7 +21,10 @@ On `HANDOFF`, a new session or missing session ID, read `state.json`, the curren
 | --- | --- |
 | `respec` | Continue `phases/respec.md` from `next`; GΔ asked but unanswered → present it again from spec section 7 and the impact map. |
 | `blocked` | Re-run each blocker's `recheck`. Resolve a fixed item with `<dt> transition-state --resolve-blocker <AC>`. Use `--to blocked` while another blocker still requires a stop, otherwise use the resolved item's `resumePhase`. Keep open items approved for `continue` in state. Report unresolved waits and stop. |
-| `g1` / `g2` | Rebuild the summary from docs and `state.json` and ask only unresolved points. |
+| `g1` | Rebuild the summary from the plan and decisions. Ask only unresolved points and request approval if pending. |
+| `review` | Follow `next`. After edits, refresh [verification](verification.md#read-the-result) before presenting G2. |
+| `g2` | Before repeating G2 for a ticket with slices, run `<dt> check-verification --key <KEY>`. If stale, missing or incomplete, reopen code per [phase 5 step 7](../phases/5-review.md) and reverify. Record `userRequested` only for actual user requests. Otherwise restore the summary and outstanding decisions. |
+| `ship` | Check commit history before retrying a write. If no ticket commit exists, follow [pre-commit checks](../phases/6-ship.md). If already committed, reconcile `state.commits` and continue from the first unfinished action. |
 | `done` | The first item below that fits. |
 
 At `phase = done`:

@@ -30,7 +30,23 @@ Each matching Rust regex on a repository-relative path requires the named gate s
 
 ## Read the result
 
-1. Preview `<dt> verification-plan --key <KEY>` with the same `--specs` as verification. This runs no project checks. Resolve missing required commands with the project owner.
-2. Run the phase 4 verify gate without `--files`. A full verify always runs AC trace, including real API coverage where configured. A run with `--files` writes to `logs/gate/verify-partial/` and leaves the full record intact. An empty selection from the bundled related-test runner is `NOT_RUN`. Inspect the actual summary and assertions. `PASS` means the step succeeded. `FAIL` means a check failed. `NOT_RUN` means a check did not execute. `N/A` means no applicable test was selected. Record skip reasons, including optional warnings. A required missing or failed check prevents approval. For an accepted pre-existing failure use the approved exclusion and rerun. If no safe check exists, raise the gap with the user.
-3. `verification.json` beside state records check name, status, requirement, exit code when available, elapsed milliseconds, reason and summary path. Keep credentials and raw commands out of the record. Link the summary in the report. A passing command alone cannot establish AC coverage.
-4. `<dt> check-verification --key <KEY>` checks the full summary hash and record against the current config and changed inputs outside ticket docs, state and evidence. After a fix or a stale result rerun full verification, refresh affected evidence and repeat review before G2. For older tickets with slices and no record, run full verification first. A docs-only bug without slices can still use short G2.
+1. Preview `<dt> verification-plan --key <KEY>` with the same `--specs` as verification. The preview lists steps without running them. Resolve missing required commands before relying on the plan.
+2. Run [phase 4](../phases/4-verify.md) without `--files`. Full verify always runs AC trace, including real API coverage where configured. With `--files` the summary goes to `logs/gate/verify-partial/` and leaves the full record intact.
+3. Inspect `verification.json` beside state and `logs/gate/verify/summary.md`. For each check the record includes its name, status, `required` flag, exit code when available, duration, reason and summary path. Link the summary in the report. Keep credentials and raw commands out of the record.
+
+| Record status | Meaning and action |
+| --- | --- |
+| `PASS` | The check succeeded. Confirm the assertion actually proves the AC during review. |
+| `FAIL` | Fix the failure and rerun. For an accepted pre-existing failure apply the approved exclusion first. |
+| `NOT_RUN` | Read the reason. A required check blocks approval, including an empty selection by the bundled related-test runner. Report optional skips with reasons. |
+| `N/A` | No test applied to the selection. Check the plan for missing coverage. |
+
+## Freshness and recovery
+
+Run `<dt> check-verification --key <KEY>` before advancing. For tickets with slices or a verification record, `dt` checks this automatically at `verify → review`, `review → g2` and `g2 → ship`. A docs-only bug without slices or a record can use short G2.
+
+The check requires a passing AC trace, acceptable step results and a matching summary hash. It compares the config and changed inputs outside the ticket’s docs, state and evidence directories. Check ticket source versions separately per [source checks](source-check.md).
+
+- Missing record, including a ticket from an older version → run full verify.
+- Missing or changed summary, incomplete checks or `STALE` → resolve the cause and rerun full verify. Refresh affected evidence and review the current diff before G2.
+- Already at G2 or ship → follow [resume by phase](resume.md#then-by-phase). If a safe check is unavailable, raise the gap with the user.

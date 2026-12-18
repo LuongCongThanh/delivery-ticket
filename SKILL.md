@@ -1,17 +1,17 @@
 ---
 name: delivering-tickets
-description: Deliver or resume a Jira ticket, GitHub issue or markdown ticket through push. Use for requests to work on a ticket key, URL or file ("làm ticket PROJ-260", "làm tiếp #45", "deliver docs/tickets/login.md"), resume a delivery phase, onboard a project for ticket delivery or update delivering-tickets.
-argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard] | --update
+description: Deliver or resume a Jira ticket, GitHub issue or Markdown ticket through push when the user asks to work on a key, URL or file (“làm ticket PROJ-260”, “làm tiếp #45”). Also use for delivering-tickets onboarding and updates.
+argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard] | --onboard | --update
 version: 0.4.0
 ---
 
 # delivering-tickets
 
-One command drives a ticket through a closed loop. Each run reads the state, executes the next phase, and stops only at a gate, a blocker, a *needs user* item, or done. Terms: `GLOSSARY.md`.
+Continue from the saved action until a user decision, blocker or completion. See [the glossary](GLOSSARY.md) for project terms.
 
 `<skill>` is this directory. `<KEY>` is the ticket key (`PROJ-260`, `GH-45`, or the markdown file's slug). `<key>` is lowercase. Run commands from the project root.
 
-`<dt>` is a command prefix: `"<skill>/bin/dt"` (`dt.exe` on Windows, called with `&` in PowerShell) for `start-run`; from then on the prefix its `DT` line prints, as `reference/rules.md` → *Commands* says. No such file → the install is incomplete: ask the user to run the skill's install script (`README.md`), then start again.
+Use `"<skill>/bin/dt"` as `<dt>` until `start-run` prints the `DT` prefix. In PowerShell use `& "<skill>/bin/dt.exe"`. If the binary is missing, follow [installation](README.md#cài-nhanh-bằng-một-lệnh).
 
 ## Update
 
@@ -19,36 +19,34 @@ One command drives a ticket through a closed loop. Each run reads the state, exe
 
 ## Start of every run
 
-1. Identify the host (claude, codex or copilot) and follow [runtime rules](reference/runtime.md). No `delivery.config.json` or `--onboard` → `reference/onboarding.md` first, then return here.
-2. Run `<dt> start-run --key <KEY> --agent <host>` alone. On `AGENT unknown` or a host mismatch, retry with the correct host before any ticket work. `NO STATE` → phase 1.
-3. Read every `READ` path once. Resolve flags and handoffs in `reference/resume.md` before phase work. `start-run` supplies the state summary.
-4. *Source check* (below), then start from `next`. Treat `[phase]` as a requested destination. Follow allowed transitions and complete outstanding checks and gates first.
+1. Identify the host (`claude`, `codex` or `copilot`). Apply [runtime rules](reference/runtime.md) to questions, workers and companion lookup. For `--onboard` or a missing `delivery.config.json`, complete [onboarding](reference/onboarding.md) first. Without a ticket, finish after onboarding.
+2. Run `<dt> start-run --key <KEY> --agent <host>` alone. If the host is unknown or incorrect, rerun with the correct host. Read each `READ` file once, including any new paths printed by later transitions. Resolve errors before phase work and repeat the failed check.
+3. `NO STATE` → begin phase 1. Otherwise restore [pending work](reference/resume.md) on a fresh session, handoff or resume flag. Check sources before acting on `next`. Treat a requested phase as a destination and follow the allowed transitions and gates.
 
 ## Loop
 
+```text
+spec → plan → G1 → code → [test-real] → verify → review → G2 → ship → done
 ```
-1 spec (bug: 1-bug) → 2 plan → ⛔G1 → 3 code (slice S1 → S2 → …) → [test-real] → 4 verify → 5 review ─┬→ ⛔G2 → 6 ship → 7 done
-                             ↑                                                       │
-                             └──────────── code changed by review fixes ─────────────┘
-spec through review or respec ──(user chooses wait)──→ blocked (reference/blocker.md)
-source changed ──→ enter or continue respec ──⛔GΔ──→ reopened slices / phases
-```
+
+- A review fix stays in review for fresh checks and evidence. Work added at G2 or stale inputs before commit reopen code and require fresh G2.
+- A changed source enters [respec](phases/respec.md). G1 covers changes before plan approval. Later changes go through GΔ. A decision to wait follows [blocker handling](reference/blocker.md).
+- A bug requiring neither code changes nor a regression test follows the [short G2 path](phases/1-bug.md).
 
 `test-real` exists only when the `real-api` capability is on (`capabilities/real-api/PHASE.md`).
 
 | Phase | Output |
 | --- | --- |
 | spec | `<KEY>-spec.md` |
-| respec | AC delta, impact map, ⛔GΔ |
+| respec | revised plan for G1 or impact map for GΔ |
 | plan | `<KEY>-plan.md` (lite: spec section 6), slices, ⛔G1 |
 | code | every slice green |
 | test-real | real-API tests green or blocker |
-| verify | final check, `evidence/<KEY>/` |
+| verify | `verification.json`, full gate summary and `evidence/<KEY>/` |
 | review | findings fixed or reported, ⛔G2 |
 | ship | the ticket commit |
 | done | retro note, pushed, final report |
 
-`start-run` and `transition-state` emit `READ` paths for phase changes. Before using each companion, follow the resolution rule in `reference/runtime.md`.
 
 ## Mode
 
@@ -62,15 +60,15 @@ Optional modules listed in `reference/capabilities.md`, switched on in `delivery
 
 `.delivery/<key>/state.json`, committed with the ticket (schema: `reference/state.md`; read it in phase 1 and whenever you write a field for the first time).
 
-After phase 1 creates the state, every phase change goes through `<dt> transition-state --key <KEY> --to <phase> --next "<one action>" --reason "<criterion met / gate>"`. It rejects skipped phases, missing gates, open slices and a ship without a commit; never edit `phase` by hand. Other fields: `<dt> set-state`.
+After phase 1 creates the state, every phase change goes through `<dt> transition-state --key <KEY> --to <phase> --next "<one action>" --reason "<criterion met / gate>"`. Use `<dt> set-state` for other editable fields. The CLI checks allowed transitions, approvals and slice completion. Moving from ship to done requires a ticket commit.
 
 **Clear points** (the phase files say where): make sure state and docs hold every decision, then print the clear-point line in the user's language, e.g. `Đã lưu state (<phase>/<slice>). Có thể clear context rồi chạy lại delivering-tickets <KEY> để tiếp tục.` Keep working unless the user interrupts.
 
 ## Source check
 
-At the start of every run and right before the commit, compare the remote version of each `state.sources` entry with the stored one, reading version metadata only (calls per source type, and which changes count: `reference/source-check.md`).
+For existing state, check each `state.sources` version before resuming and immediately before commit. Follow [source-specific checks](reference/source-check.md) for metadata, file hashes and unavailable tools.
 
-- Changed → `<dt> set-state --set respecFrom=<current phase>`, then `<dt> transition-state --to respec --next "fetch and diff changed sources" --reason "source version changed"`. Already in respec → keep `respecFrom`; respec takes the newer version in.
+- Changed → save `respecFrom` with `<dt> set-state --key <KEY> --set respecFrom=<current phase>`, then run `<dt> transition-state --key <KEY> --to respec --next "fetch and diff changed sources" --reason "source version changed"`. Already in respec → keep `respecFrom` and incorporate the latest version.
 - Same → continue silently.
 
 ## Gates
@@ -80,7 +78,7 @@ A **gate** is the user's decision (G1, GΔ, G2); a **check** is a command that g
 1. **Summary message**: everything the phase lists for the gate, as compact tables, with a recommendation on each open point.
 2. **Decisions**: ask only unresolved points using the runtime question rule. Group related points, recommended option first.
 
-A gate is answered when every open point has an answer; store it before moving on (spec section 5 rows: `<dt> spec-decision`).
+Save partial answers in spec section 5 with `<dt> spec-decision`. A gate closes only when all open points are answered and the user explicitly approves the proposed action. Record the approval as directed by the phase.
 
 **Needs user** is a decision only the user can make outside a gate: a write to a shared environment not on the approved list, a blocker, a guard block you cannot fix in scope, a shared file outside the plan, a red test outside the ticket, the gaps of a bug before diagnosis. A sub-agent returns it in its *Needs user* line and stops; the main session asks at once. These are the only stops outside a gate.
 

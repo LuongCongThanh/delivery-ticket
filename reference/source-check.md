@@ -6,7 +6,7 @@ The rule lives in SKILL.md → *Source check*; this file holds the calls. A vers
 
 | `kind` | Read (phase 1, respec) | Version check (every run, before commit) | Tool |
 | --- | --- | --- | --- |
-| `jira` | issue fields: summary, type, description, status, sub-tasks, links | the issue's `updated` field only (no comments, no changelog); each sub-task the same | Atlassian MCP (load its tools the way the agent adapter says) |
+| `jira` | issue fields: summary, type, description, status, sub-tasks, links | the issue's `updated` field only (no comments, no changelog); each sub-task the same | Atlassian MCP when available in the session |
 | `github` | `gh issue view <n> --json title,body,labels,state,url,updatedAt` | `gh issue view <n> --json updatedAt` | `gh` CLI |
 | `markdown` | the file or pasted text | sha256 of the file's content; pasted text has no remote: no check | — |
 | `confluence` | the page body as Markdown, with its version | the page's version number | Atlassian MCP (capability `doc-source:confluence`) |
@@ -19,7 +19,7 @@ Store versions in ISO UTC (`2026-10-28T02:33:18Z`); convert a local time with a 
 
 ## When the tool is unavailable
 
-An MCP server that is missing or timed out → ask the user to reconnect it (the agent adapter says how), then retry once. Still unavailable → one line ("Không kiểm tra được thay đổi của <source>: <error>") and ask: continue on the saved version, or wait. Before the commit, wait for that answer. The user may give a new version as a file.
+An MCP server that is missing or timed out → check the session’s available connectors and retry once after reconnection. Still unavailable → one line ("Không kiểm tra được thay đổi của <source>: <error>") and ask: continue on the saved version, or wait. Before the commit, wait for that answer. The user may give a new version as a file.
 
 ## Noise
 

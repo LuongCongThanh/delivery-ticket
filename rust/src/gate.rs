@@ -451,10 +451,27 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<GatePlan, String
                 result.remove(i);
             }
             if !result.iter().any(|step| step.name() == name) {
-                result.push(Step::Missing(
-                    name.into(),
-                    "required by gate.verification".into(),
-                ));
+                // A matching rule turns an optional project script into a step of this run.
+                let script = name.strip_prefix("script:").and_then(|n| {
+                    items(&cfg["projectScripts"])
+                        .iter()
+                        .find(|s| s["name"].as_str() == Some(n))
+                });
+                let command = script
+                    .filter(|s| s["destructive"] != true)
+                    .and_then(|s| s["command"].as_str())
+                    .filter(|c| !c.trim().is_empty());
+                match (script, command) {
+                    (_, Some(c)) => add(&mut result, name, fill(c)?),
+                    (Some(_), None) => result.push(Step::Missing(
+                        name.into(),
+                        "requires a safe configured command".into(),
+                    )),
+                    (None, None) => result.push(Step::Missing(
+                        name.into(),
+                        "required by gate.verification".into(),
+                    )),
+                }
             }
         }
     }

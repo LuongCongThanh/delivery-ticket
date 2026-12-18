@@ -1,11 +1,5 @@
-$ dt start-run --key PROJ-1
+$ dt companion
 exit 0
 --- stdout
-DT <prefix>
-AGENT codex
-READ <skill>/reference/agents/codex.md
 COMPANIONS OK (12)
-READ <skill>/reference/rules.md
-NO STATE for PROJ-1: phase 1 (story → 1-spec, bug → 1-bug)
-READ <skill>/phases/1-spec.md
 --- stderr

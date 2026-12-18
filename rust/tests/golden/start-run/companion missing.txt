@@ -1,12 +1,5 @@
-$ dt start-run --key PROJ-1 --agent claude
+$ dt companion --agent claude
 exit 1
 --- stdout
-DT <prefix>
-AGENT claude
-READ <skill>/reference/agents/claude.md
 COMPANION MISSING tdd
-READ <skill>/reference/rules.md
-NO STATE for PROJ-1: phase 1 (story → 1-spec, bug → 1-bug)
-READ <skill>/phases/1-spec.md
-READ <skill>/reference/companion-skills.md
 --- stderr

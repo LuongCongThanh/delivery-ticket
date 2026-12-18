@@ -57,7 +57,7 @@
 - `notes`: the reasoning behind each spec section 5 answer, keyed by its id, read only when the answer is challenged; and what a sub-agent found for an open *needs user* item, keyed by AC or test id.
 - `next`: the one concrete next action, rewritten after every step.
 - `commits[]`: `{ sha, date, note? }`; `date` is the full author date (`git log -1 --format=%aI`), `note` records a WIP commit or a hook bypass the user ran. An amend or rebase changes the sha and keeps the date, as long as the subject names the key, or the id a slug key starts with (`#107`, `(107)` for `107-shared-store`, per `git.keyPattern`): `start-run` then prints `COMMIT MOVED <old> -> <new>`; use `<new>` in git commands and leave the entry.
-- `sessions[]`: `{ id, agent, since }`, written by `start-run`. `transitions[]` and `lastTransition`: appended by `transition-state`. Never edit them by hand.
+- `sessions[]`: `{ id, agent, since }`, keyed by agent and ID. The most recently active session is last. `start-run` and `transition-state` maintain this list. `transitions[]` and `lastTransition`: appended by `transition-state`. Never edit them by hand.
 
 ## Concurrent updates
 

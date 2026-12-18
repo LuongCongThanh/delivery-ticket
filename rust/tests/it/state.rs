@@ -674,17 +674,11 @@ fn start_run() {
     );
     golden_env("start-run/no key", &p, &["start-run"], &[], "");
     install_companions(&p, ".agents/skills", "");
-    golden_env(
-        "start-run/companions",
-        &p,
-        &args("start-run", &[]),
-        &CODEX,
-        "",
-    );
+    golden_env("start-run/companions", &p, &["companion"], &CODEX, "");
     golden_env(
         "start-run/no folder for this agent",
         &p,
-        &args("start-run", &["--agent", "claude"]),
+        &["companion", "--agent", "claude"],
         &[],
         "",
     );
@@ -693,14 +687,14 @@ fn start_run() {
     golden_env(
         "start-run/companion missing",
         &p,
-        &args("start-run", &["--agent", "claude"]),
+        &["companion", "--agent", "claude"],
         &[],
         "",
     );
 }
 
 #[test]
-fn start_run_names_companions_by_frontmatter_plugin_prefix_or_folder() {
+fn inventory_names_companions_by_frontmatter_plugin_prefix_or_folder() {
     let p = Project::new(
         json!({"companions":{"roots":{"codex":["~/custom","tools/skills"]}}}),
         &[],
@@ -723,7 +717,7 @@ fn start_run_names_companions_by_frontmatter_plugin_prefix_or_folder() {
             ),
         }
     }
-    p.dt_env(&args("start-run", &[]), &CODEX)
+    p.dt_env(&["companion"], &CODEX)
         .line(&format!("COMPANIONS OK ({})", names.len()));
     let hidden = Project::new(json!({}), &[]);
     for name in &names {
@@ -733,7 +727,7 @@ fn start_run_names_companions_by_frontmatter_plugin_prefix_or_folder() {
         );
     }
     hidden
-        .dt_env(&args("start-run", &[]), &CODEX)
+        .dt_env(&["companion"], &CODEX)
         .code(1)
         .line("COMPANION MISSING tdd");
 }
@@ -925,4 +919,113 @@ fn a_respec_without_changes_after_the_commit_goes_on_to_done() {
     assert_eq!(respec(json!({"commits":[]})).0, 1);
     assert_eq!(respec(json!({"delta":{"acs":["AC01"]}})).0, 1);
     assert_eq!(respec(json!({"respecFrom":"code"})).0, 1);
+}
+
+#[test]
+fn handoff_keeps_gate_and_slice_even_with_colliding_session_ids() {
+    let p = ticket(
+        json!({"branch":"main","phase":"g1","next":"answer Q2","notes":{"Q1":"approved"},
+        "slices":[{"id":"S1","status":"todo","handoff":{"forNext":["use existing adapter"]}}]}),
+    );
+    let before = p.json(STATE);
+    p.dt(&args("start-run", &[]))
+        .code(1)
+        .has("AGENT unknown")
+        .lacks("PHASE");
+    assert_eq!(before, p.json(STATE));
+    for (i, agent) in ["claude", "codex", "copilot"].iter().enumerate() {
+        let r = p.dt_env(
+            &args("start-run", &["--agent", agent]),
+            &[("DT_SESSION_ID", "same")],
+        );
+        r.code(0).has("next: answer Q2").has("reference/resume.md");
+        if i > 0 {
+            r.has("HANDOFF");
+        }
+        let mut s = p.json(STATE);
+        assert_eq!(s["sessions"].as_array().unwrap().len(), i + 1);
+        s.as_object_mut().unwrap().remove("sessions");
+        assert_eq!(s, before);
+    }
+    for agent in ["claude", "copilot"] {
+        p.dt_env(
+            &args("start-run", &["--agent", agent]),
+            &[("DT_SESSION_ID", "same")],
+        )
+        .code(0)
+        .has("HANDOFF");
+        let sessions = p.json(STATE)["sessions"].clone();
+        assert_eq!(sessions.as_array().unwrap().len(), 3);
+        assert_eq!(sessions[2]["agent"], agent);
+    }
+}
+
+#[test]
+fn changed_scope_at_g2_requires_verification_review_and_fresh_approval() {
+    let p = ticket(json!({"phase":"g2","gates":{"g1":"2026-01-01","g2":"2026-01-02"}}));
+    let go = |to: &str, extra: &[&str]| {
+        p.dt(&args(
+            "transition-state",
+            &[&["--to", to, "--next", "n", "--reason", "r"][..], extra].concat(),
+        ))
+    };
+    go("review", &[]).code(1);
+    go("code", &["--gate", "g2"]).code(2).has("matching gate");
+    go("code", &[]).code(0);
+    assert!(p.json(STATE)["gates"]["g2"].is_null());
+    go("review", &[]).code(1);
+    go("verify", &[]).code(0);
+    go("review", &[]).code(0);
+    go("g2", &["--gate", "g2"]).code(2).has("matching gate");
+    go("g2", &[]).code(0);
+    go("ship", &[]).code(1);
+    go("ship", &["--gate", "g2"]).code(0);
+}
+
+#[test]
+fn resolve_uses_only_the_requested_locked_companion() {
+    use sha2::{Digest, Sha256};
+    let p = Project::new(json!({}), &[]);
+    let body = "---\nname: tdd\n---\n";
+    let hash = format!("{:x}", Sha256::digest(body));
+    p.write(
+        "skill/config/companions.lock.json",
+        pretty(&json!({"skills":{"tdd":{"revision":"test","sha256":hash}}})),
+    );
+    let root = posix(&p.path("skill"));
+    let run = || {
+        p.dt_env(
+            &["companion", "--name", "tdd", "--agent", "codex"],
+            &[("DT_SKILL_ROOT", &root)],
+        )
+    };
+    run().code(1).has("UNVERIFIED");
+    p.write("home/.agents/skills/other/SKILL.md", "other");
+    run().code(1).has("MISSING tdd");
+    p.write("home/.agents/skills/tdd/SKILL.md", "old");
+    run().code(1).has("DRIFT tdd");
+    p.write(
+        "home/.codex/plugins/group/correct/SKILL.md",
+        body.replace('\n', "\r\n"),
+    );
+    run().code(0).has("correct").lacks("MISSING");
+    p.write("home/.claude/skills/tdd/SKILL.md", "outdated");
+    p.write("home/.agents/skills/tdd/SKILL.md", body);
+    p.dt_env(
+        &["companion", "--name", "tdd", "--agent", "claude"],
+        &[("DT_SKILL_ROOT", &root)],
+    )
+    .code(0)
+    .has(".agents/skills/tdd/SKILL.md");
+    let lock: Value = serde_json::from_str(
+        &std::fs::read_to_string(skill().join("config/companions.lock.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        lock["skills"].as_object().unwrap().len(),
+        companion_names().len()
+    );
+    for name in companion_names() {
+        assert_eq!(lock["skills"][name]["sha256"].as_str().unwrap().len(), 64);
+    }
 }

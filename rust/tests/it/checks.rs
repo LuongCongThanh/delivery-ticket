@@ -857,7 +857,7 @@ fn an_amended_ticket_commit_is_still_the_tickets() {
         .code(0)
         .line("SHIP OK")
         .lacks("WARN tree");
-    p.dt(&args("start-run", &[]))
+    p.dt(&args("start-run", &["--agent", "codex"]))
         .line(&format!("COMMIT MOVED {old} -> {new}"))
         .lacks("COMMITS STALE");
 

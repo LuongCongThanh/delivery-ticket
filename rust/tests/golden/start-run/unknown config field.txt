@@ -5,7 +5,6 @@ DT <prefix>
 CONFIG INVALID oops: unknown field
 AGENT codex
 READ <skill>/reference/agents/codex.md
-COMPANION UNVERIFIED: no skill folder found for agent codex
 READ <skill>/reference/rules.md
 PHASE plan (lite) | next: write the plan
 STATE OK

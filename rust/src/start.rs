@@ -237,19 +237,16 @@ fn check_release(root: &Path, exe: &str) -> Result<(), String> {
 }
 
 pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
-    let agent = if a.get("agent").is_empty() {
-        agent::detect()
-    } else if agent::AGENTS.contains(&a.get("agent")) {
-        a.get("agent").into()
-    } else {
-        return Err("--agent must be one of claude | codex | copilot".into());
-    };
+    let agent = agent::selected(a)?;
     let root = skill_root()?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = exe.display().to_string().replace('\\', "/");
     check_release(&root, &exe)?;
     let command = format!("DT \"{exe}\"");
     let read = |s: &str| read_line(&root, s);
+    if agent == "unknown" && config.is_none() {
+        return Ok((1, format!("{command}\n{}", agent::UNKNOWN)));
+    }
     let Some(cfg) = config else {
         return Ok((
             0,
@@ -264,15 +261,11 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
     let mut out = vec![command];
     out.extend(problems.iter().map(|s| format!("CONFIG INVALID {s}")));
     if agent == "unknown" {
-        out.push("AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT".into())
-    } else {
-        out.push(format!("AGENT {agent}"));
-        out.push(read(&format!("reference/agents/{agent}.md")));
+        out.push(agent::UNKNOWN.into());
+        return Ok((1, out.join("\n")));
     }
-    let found = agent::companions(&root, &cfg, &agent, &agent::home()?, Path::new(""))?;
-    let missing = !found.unverified && !found.missing.is_empty();
-    out.extend(found.lines);
-    red |= missing;
+    out.push(format!("AGENT {agent}"));
+    out.push(read(&format!("reference/agents/{agent}.md")));
     out.push(read("reference/rules.md"));
     // why: the agent may run this skill instead of the project's own one; the project's rules must reach it anyway.
     match config::string(&cfg, "/paths/overlay") {
@@ -295,12 +288,20 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
         ));
         out.push(read("phases/1-spec.md"));
         out.extend(phase_docs(&cfg, "spec"));
-        if missing {
-            out.push(read("reference/companion-skills.md"))
-        }
         return Ok((red.into(), out.join("\n")));
     }
     let now = Utc::now();
+    let previous = items(&ticket.data["sessions"])
+        .last()
+        .and_then(|s| s["agent"].as_str())
+        .unwrap_or("")
+        .to_owned();
+    let handoff = !previous.is_empty() && previous != agent;
+    if handoff {
+        out.push(format!(
+            "HANDOFF {previous} -> {agent}: restore decisions and pending work from disk"
+        ));
+    }
     let marked = agent::mark(
         &mut ticket.data,
         &agent,
@@ -387,7 +388,7 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
         .into(),
     );
     out.push(branch);
-    out.push(if agent::session().is_some() {
+    out.push(if agent::session(&agent).is_some() {
         format!(
             "SESSION recorded ({} sessions)",
             items(&s["sessions"]).len()
@@ -412,7 +413,12 @@ pub fn run(key: &str, a: &Args, config: Option<Value>) -> Output {
         out.push(line)
     }
     red |= !errors.is_empty();
-    if red || open || matches!(phase, "respec" | "blocked" | "g1" | "g2" | "done") {
+    if handoff
+        || agent::session(&agent).is_none()
+        || red
+        || open
+        || matches!(phase, "respec" | "blocked" | "g1" | "g2" | "done")
+    {
         out.push(read("reference/resume.md"))
     }
     if let Some(file) = phase_file(phase, s["type"] == "bug").filter(|_| phase != "done") {

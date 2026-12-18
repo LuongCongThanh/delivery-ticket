@@ -33,39 +33,53 @@ pub fn detect() -> String {
     }
     .into()
 }
-pub fn session() -> Option<String> {
-    [
-        "DT_SESSION_ID",
-        "CLAUDE_CODE_SESSION_ID",
-        "CODEX_SESSION_ID",
-        "COPILOT_SESSION_ID",
-    ]
-    .iter()
-    .find_map(|k| var(k))
+pub fn session(agent: &str) -> Option<String> {
+    var("DT_SESSION_ID").or_else(|| match agent {
+        "claude" => var("CLAUDE_CODE_SESSION_ID"),
+        "codex" => var("CODEX_SESSION_ID").or_else(|| var("CODEX_THREAD_ID")),
+        "copilot" => var("COPILOT_SESSION_ID"),
+        _ => None,
+    })
 }
 pub fn mark(s: &mut Value, agent: &str, at: &str) -> Result<bool, String> {
-    let Some(id) = session() else {
-        return Ok(false);
-    };
-    if items(&s["sessions"]).iter().any(|x| x["id"] == id) {
+    if agent == "unknown" {
         return Ok(false);
     }
+    let Some(id) = session(agent) else {
+        return Ok(false);
+    };
     if s["sessions"].is_null() {
         s["sessions"] = json!([])
     }
-    s["sessions"]
+    let sessions = s["sessions"]
         .as_array_mut()
-        .ok_or("sessions must be an array")?
-        .push(json!({"id":id,"agent":agent,"since":at}));
+        .ok_or("sessions must be an array")?;
+    // The last entry is the active session, including after A -> B -> A.
+    if let Some(i) = sessions
+        .iter()
+        .position(|x| x["id"] == id && x["agent"] == agent)
+    {
+        if i + 1 == sessions.len() {
+            return Ok(false);
+        }
+        let existing = sessions.remove(i);
+        sessions.push(existing);
+    } else {
+        sessions.push(json!({"id":id,"agent":agent,"since":at}));
+    }
     Ok(true)
 }
 /// Skills by name under a folder: the frontmatter `name` of each SKILL.md, else its folder name.
 pub fn skills_in(dir: &Path) -> BTreeMap<String, PathBuf> {
     let mut found = BTreeMap::new();
-    scan(dir, 0, &mut HashSet::new(), &mut found);
+    scan(dir, 0, &mut HashSet::new(), &mut |name, path| {
+        found
+            .entry(name.to_owned())
+            .or_insert_with(|| path.to_owned());
+    });
     found
 }
-fn scan(dir: &Path, depth: u8, seen: &mut HashSet<PathBuf>, found: &mut BTreeMap<String, PathBuf>) {
+fn scan(dir: &Path, depth: u8, seen: &mut HashSet<PathBuf>, found: &mut impl FnMut(&str, &Path)) {
     let Ok(canonical) = dir.canonicalize() else {
         return;
     };
@@ -75,7 +89,9 @@ fn scan(dir: &Path, depth: u8, seen: &mut HashSet<PathBuf>, found: &mut BTreeMap
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
-    for entry in entries.flatten() {
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
         let path = entry.path();
         let name = entry.file_name();
         if name == "SKILL.md" {
@@ -87,7 +103,7 @@ fn scan(dir: &Path, depth: u8, seen: &mut HashSet<PathBuf>, found: &mut BTreeMap
                 .unwrap_or("");
             // A plugin may publish a skill as "<plugin>:<name>"; the flow only needs the bare name.
             let skill = skill.rsplit(':').next().unwrap_or("");
-            found.entry(skill.into()).or_insert_with(|| dir.into());
+            found(skill, dir);
         } else if depth < 7 && name != ".git" && name != "node_modules" && path.is_dir() {
             scan(&path, depth + 1, seen, found)
         }
@@ -138,6 +154,40 @@ pub fn companions(
     project: &Path,
 ) -> Result<Companions, String> {
     let required = required(root)?;
+    let dirs = roots(cfg, agent, home, project);
+    let mut found = HashSet::new();
+    let mut seen = HashSet::new();
+    for dir in dirs {
+        scan(&dir, 0, &mut seen, &mut |name, _| {
+            found.insert(name.to_owned());
+        })
+    }
+    let unverified = seen.is_empty();
+    let count = required.len();
+    let missing: Vec<_> = required
+        .into_iter()
+        .filter(|n| !found.contains(n))
+        .collect();
+    let lines = if unverified {
+        vec![format!(
+            "COMPANION UNVERIFIED: no skill folder found for agent {agent}"
+        )]
+    } else if missing.is_empty() {
+        vec![format!("COMPANIONS OK ({count})")]
+    } else {
+        missing
+            .iter()
+            .map(|n| format!("COMPANION MISSING {n}"))
+            .collect()
+    };
+    Ok(Companions {
+        lines,
+        missing,
+        unverified,
+    })
+}
+
+fn roots(cfg: &Value, agent: &str, home: &Path, project: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![];
     for name in AGENTS {
         if name != agent && agent != "unknown" {
@@ -171,32 +221,95 @@ pub fn companions(
             dirs.push(in_home.map_or_else(|| project.join(extra), |p| home.join(p)));
         }
     }
-    let mut found = BTreeMap::new();
+    dirs
+}
+
+pub fn selected(a: &crate::Args) -> Result<String, String> {
+    match a.get("agent") {
+        "" => Ok(detect()),
+        v if AGENTS.contains(&v) => Ok(v.into()),
+        _ => Err("--agent must be one of claude | codex | copilot".into()),
+    }
+}
+
+pub const UNKNOWN: &str = "AGENT unknown: pass --agent claude|codex|copilot or set DT_AGENT";
+
+/// Resolve a companion only when its step runs. A plugin and a direct install
+/// can expose different versions under the same name.
+pub fn resolve(root: &Path, cfg: &Value, agent: &str, name: &str) -> crate::Output {
+    use sha2::{Digest, Sha256};
+    if agent == "unknown" {
+        return Ok((1, UNKNOWN.into()));
+    }
+    let home = home()?;
+    if name.is_empty() {
+        let inventory = companions(root, cfg, agent, &home, Path::new(""))?;
+        return Ok((
+            (inventory.unverified || !inventory.missing.is_empty()).into(),
+            inventory.lines.join("\n"),
+        ));
+    }
+    let lock = crate::read_json(&root.join("config/companions.lock.json"))?
+        .ok_or("Missing companion lock")?;
+    let pin = &lock["skills"][name];
+    let expected = pin["sha256"]
+        .as_str()
+        .ok_or_else(|| format!("Unknown companion {name}"))?;
+    let mut dirs = roots(cfg, agent, &home, Path::new(""));
+    // A verified file can be read directly even when the host has registered
+    // another version. Keep native tool inventory separate from resolution.
+    if agent == "claude" {
+        dirs.extend([home.join(".agents/skills"), PathBuf::from(".agents/skills")]);
+    }
+    let mut drift = false;
+    let mut check = |path: &Path| {
+        let file = path.join("SKILL.md");
+        let body = fs::read_to_string(&file).ok()?;
+        let actual = format!(
+            "{:x}",
+            Sha256::digest(body.replace("\r\n", "\n").as_bytes())
+        );
+        if actual == expected {
+            Some(format!(
+                "READ {}",
+                file.display().to_string().replace('\\', "/")
+            ))
+        } else {
+            drift = true;
+            None
+        }
+    };
+    // Fast path for standard layouts. Scan nested plugins only on a miss.
+    for dir in &dirs {
+        if let Some(line) = check(&dir.join(name)) {
+            return Ok((0, line));
+        }
+    }
     let mut seen = HashSet::new();
     for dir in dirs {
-        scan(&dir, 0, &mut seen, &mut found)
+        let mut matched = None;
+        scan(&dir, 0, &mut seen, &mut |skill, path| {
+            if skill == name && matched.is_none() {
+                matched = check(path);
+            }
+        });
+        if let Some(line) = matched {
+            return Ok((0, line));
+        }
     }
-    let unverified = seen.is_empty();
-    let count = required.len();
-    let missing: Vec<_> = required
-        .into_iter()
-        .filter(|n| !found.contains_key(n))
-        .collect();
-    let lines = if unverified {
-        vec![format!(
-            "COMPANION UNVERIFIED: no skill folder found for agent {agent}"
-        )]
-    } else if missing.is_empty() {
-        vec![format!("COMPANIONS OK ({count})")]
+    let issue = if drift {
+        "DRIFT"
+    } else if seen.is_empty() {
+        "UNVERIFIED"
     } else {
-        missing
-            .iter()
-            .map(|n| format!("COMPANION MISSING {n}"))
-            .collect()
+        "MISSING"
     };
-    Ok(Companions {
-        lines,
-        missing,
-        unverified,
-    })
+    Ok((
+        1,
+        format!(
+            "COMPANION {issue} {name} (expected {})\n{}",
+            pin["revision"],
+            crate::read_line(root, "reference/companion-skills.md")
+        ),
+    ))
 }

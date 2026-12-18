@@ -3,7 +3,7 @@
 ## Commands
 
 - `<dt>` is the prefix on the `DT` line that `start-run` printed (a sub-agent finds the line in its prompt): `<dt> check-state --key <KEY>`. Run it from the project root; PowerShell calls a quoted path with `&`. `<skill>` is the folder that holds `reference/`.
-- An example without `--key` still needs `--key <KEY>`; only `test-titles` takes none.
+- Supply `--key <KEY>` for ticket commands even where abbreviated. Inventory, companion lookup, installation and `test-titles` run without a ticket key.
 - Keep that one prefix for the whole run. A red check or a refused write is a result: fix its cause, then run the same command again.
 
 ## Paths
@@ -57,7 +57,7 @@ An external dependency (backend defect, missing data, another team's work, an un
 
 ## Token economy
 
-Every request re-sends the whole context, so a turn late in a session costs several times one at its start.
+Read only the current phase inputs. Keep long-lived changes to agent instructions or memory subject to the user’s approval.
 
 - State fields: `<dt> set-state --key <KEY> --set <path>=<value> --push <path>=<value>`, several in one call; it writes atomically and undoes a write that breaks `check-state`. Phases: `<dt> transition-state`. Decisions: `<dt> spec-decision`. Markdown docs: the agent's file-edit tool (inline shell strings lose backticks and backslashes).
 - Long output goes to a log file under `.delivery/<key>/logs/` and only its summary is printed; run commands as the phase files write them. Pass → summary line; fail → the failing block, then more of the log with a search or a ranged read.

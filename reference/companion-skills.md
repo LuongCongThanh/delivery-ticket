@@ -1,6 +1,6 @@
 # Companion skills
 
-From `mattpocock/skills` (`https://github.com/mattpocock/skills`), always the author's latest. `<dt> install --companions` installs and updates them for every agent, by Git; a collection already managed by `npx skills` stays with npx (ADR 0009). Invoke each by the name the agent adapter gives, once per phase unless the phase loops.
+Use only the companions needed for the current step. Resolve each as described in [runtime](runtime.md). The table drives installation inventory. [The lock](../config/companions.lock.json) records the source revision and SHA-256 of each `SKILL.md` with LF line endings.
 
 | Skill | Phase | Use |
 | --- | --- | --- |
@@ -19,14 +19,15 @@ From `mattpocock/skills` (`https://github.com/mattpocock/skills`), always the au
 
 The glossary those skills call `GLOSSARY.md` is the project's `glossaryPath`.
 
-## Check
+## Resolution failures
 
-`start-run` checks that every skill in the table is installed for the agent running. A missing one prints `COMPANION MISSING <name>`.
+`<dt> companion --agent <host>` lists name availability only. Adding `--name <name>` selects one matching file across direct and plugin copies. Claude can also read a matching file directly from the shared `.agents/skills` directory. Duplicate installations can coexist. Use the returned path even when a different version is registered as a tool.
 
-## Missing skill
+- `UNVERIFIED` → verify the host and skill roots, including `companions.roots` in project config.
+- `MISSING` → show the installation plan from `<dt> install --companions`. Apply only with user approval and resolve again.
+- `DRIFT` → the installed text differs from the lock. Report the name and expected revision. Prefer an isolated copy of that revision under a configured root. Preserve existing installs and lock entries.
 
-1. Update the collection for this agent (`<dt> install --companions` prints the plan; add `--apply` after the user approves), then ask the user to restart the session if the agent loads skills only at start.
-2. Still missing → the author renamed or removed it. Name it to the user, say which phase needs it, and stop that phase; propose the replacement when a new skill in the collection covers the same use. Never run the phase without it.
+If unresolved, pause only the dependent step and record it in `next` when state exists. A new upstream revision requires review of the changed instructions and a deliberate lock update. The installer manages the collection independently of this check.
 
 ## New skills
 

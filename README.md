@@ -2,6 +2,14 @@
 
 Skill đưa một ticket (Jira, GitHub issue hoặc file markdown) đi hết vòng: spec → plan → code → verify → review → ship → done. Chạy được với Claude Code, Codex và GitHub Copilot. Thuật ngữ: [GLOSSARY.md](GLOSSARY.md). Cách skill vận hành: [SKILL.md](SKILL.md).
 
+## Làm việc giữa các agent từ 0.3.0
+
+Dùng cùng thư mục làm việc, branch và mã ticket. Khi chuyển agent, chờ phiên trước lưu tiến độ và ngừng ghi. Phiên mới đọc `HANDOFF`, kiểm tra các quyết định và tiếp tục từ `next`. Nếu không xác định được agent, chạy lại `dt start-run --key PROJ-260 --agent codex` với tên phù hợp (`claude`, `codex` hoặc `copilot`). Xem [quy tắc thực thi](reference/runtime.md).
+
+`dt companion --agent codex` kiểm kê tên skill. `dt companion --agent codex --name tdd` kiểm tra nội dung `SKILL.md` theo [tệp khóa](config/companions.lock.json) và trả về đúng đường dẫn cần đọc. Cập nhật bộ companion độc lập có thể gây `DRIFT`. Khi đó xem [cách xử lý](reference/companion-skills.md). Chỉ bước sử dụng skill bị ảnh hưởng.
+
+Khi có việc mới tại G2, ticket quay lại code, kiểm thử, verify và review trước khi xin duyệt lại. Xem [bộ tình huống kiểm thử](evals/README.md).
+
 ## Yêu cầu
 
 - Git và `curl` (có sẵn trên Windows 10 trở lên, macOS và hầu hết bản Linux).
@@ -111,7 +119,7 @@ Lệnh này tìm các agent trên `PATH` rồi in từng dòng:
 | `SKILL MISSING <agent>` | thiếu link, bước 4 sẽ tạo |
 | `SKILL CONFLICT <agent>` | đã có thư mục cùng tên nhưng không phải skill này: dời nó đi rồi chạy lại |
 | `COMPANION MISSING …` | thiếu companion skill, bước 4 sẽ cài |
-| `DUPLICATE <agent>` | bộ `mattpocock/skills` được cài hai lần (dạng plugin và dạng thư mục skill): bạn tự gỡ bản plugin |
+| `DUPLICATE <agent>` | bộ `mattpocock/skills` được cài hai lần (dạng plugin và dạng thư mục skill): lệnh `companion --name` sẽ chọn bản khớp với tệp khóa |
 | `AMBIGUOUS …` | cả Git lẫn `npx skills` đang quản lý bộ này: gỡ một bên rồi chạy lại |
 
 Exit code 1 khi còn thứ gì thiếu.

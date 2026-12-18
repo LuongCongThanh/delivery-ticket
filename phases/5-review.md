@@ -23,7 +23,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    ```
 
    Confirm both diffs are non-empty. A test-only ticket leaves `review-spec.diff` empty: Spec then reads the standards diff + titles. Respec: `<base>` = `delta.base`, paths = `delta.files`.
-3. **Review.** Run the `code-review` companion skill, every mode, never replaced by an ad-hoc reviewer. Give it, so it does not look for an issue tracker:
+3. **Review.** Apply the `code-review` companion in every mode. Use its Standards and Spec criteria with the following execution order, which overrides its parallelism requirement. Prefer two fresh parallel workers (`parallel`), then two fresh workers in sequence (`sequential`), then two separate main-session passes (`main`). Save Standards before starting Spec in sequential or main mode. Keep each axis on its assigned inputs. Record the actual mode in the report and disclose shared context in main mode. Give it, so it does not look for an issue tracker:
    - fixed point `<base>` and the diff files of step 2 instead of its own diff: Standards reads `review-standards.diff`, Spec reads `review-spec.diff` + `review-test-titles.txt`;
    - spec: `docs/tickets/<KEY>/<KEY>-spec.md` (+ plan when full, + API contract) and `state.userRequested` (in scope, not creep);
    - standards sources: the files in config `docs.standards` and `docs.testing`;
@@ -44,7 +44,7 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    1. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
    2. `<dt> transition-state --key <KEY> --to g2 --next "present G2" --reason "review complete"`.
    3. Present G2: the step-1 decisions; review summary; scope (shared files, requested changes); AC ↔ test; test counts; files to eyeball; open rows of `<KEY>-gap.md` and `<KEY>-ui-gap.md`; open external requests; the commit message from `templates/commit-msg.md`. Say that approving G2 lets phase 6 commit (and push per `pushMode`) to `state.branch` with no further approval; the user is asked again only for a guard bypass or a `FAIL` line of `check-ship`.
-   4. Work the user adds (*fix now*, a requested change) → record `userRequested`, `<dt> transition-state --key <KEY> --to review --next "apply the work added at G2" --reason "user added work at G2"`, hand it to the fix-loop sub-agent (or the main session), then repeat step 7.
+   4. Work added at G2 → record `userRequested` and the affected ACs, tests and files in the spec and plan. Reopen the affected slices as `todo`, or add a slice, and set `currentSlice` to the first ready one. For a scope change needing G1 approval, resolve it with the user before editing shared code. Run `<dt> transition-state --key <KEY> --to code --next "implement G2 changes and reverify" --reason "user added work at G2"`. Resume phase 3. Run affected slice checks, test-real when enabled, phase 4 with refreshed evidence and phase 5 from step 1 against the updated diff. Present a fresh G2 only after updating the report. A request for clarification alone leaves G2 open.
    5. On approval: `<dt> transition-state --key <KEY> --to ship --gate g2 --next "phase 6: source check, then commit" --reason "G2 approved"`.
 
 ## Done when

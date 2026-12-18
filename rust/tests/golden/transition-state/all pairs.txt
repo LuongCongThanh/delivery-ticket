@@ -85,10 +85,10 @@ review -> blocked: ok
 g2 -> spec: transition g2 -> spec is not allowed
 g2 -> plan: transition g2 -> plan is not allowed
 g2 -> g1: transition g2 -> g1 is not allowed
-g2 -> code: transition g2 -> code is not allowed
+g2 -> code: ok
 g2 -> test-real: transition g2 -> test-real is not allowed; test-real needs the real-api capability
 g2 -> verify: transition g2 -> verify is not allowed
-g2 -> review: ok
+g2 -> review: transition g2 -> review is not allowed
 g2 -> g2: transition g2 -> g2 is not allowed
 g2 -> ship: g2 -> ship requires gates.g2
 g2 -> done: transition g2 -> done is not allowed

@@ -37,6 +37,7 @@ type Output = Result<(u8, String), String>;
 
 /// Name, arguments, and every option. Arguments that start with `--key` make the key required.
 const COMMANDS: &[(&str, &str, &[&str])] = &[
+    ("companion", "[--name <skill>] [--agent claude|codex|copilot]", &["name", "agent"]),
     ("start-run", "--key <KEY> [--agent claude|codex|copilot]", &["key", "agent"]),
     ("check-state", "--key <KEY> [--expect-phase <phase>]", &["key", "expect-phase"]),
     ("set-state", r#"--key <KEY> (--set <field.path>=<value> | --push <field.path>=<value>)... [--restore-gate g1|g2=<YYYY-MM-DD> --evidence "<source>"]"#, &["key", "set", "push", "restore-gate", "evidence"]),
@@ -225,6 +226,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
     let config = config::load()?;
     if command == "onboard" {
         return onboard::run(config, &a, &usage);
+    }
+    if command == "companion" {
+        return agent::resolve(
+            &skill_root()?,
+            &config.unwrap_or(Value::Null),
+            &agent::selected(&a)?,
+            a.get("name"),
+        );
     }
     if command == "start-run" {
         return start::run(key, &a, config);

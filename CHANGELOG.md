@@ -2,6 +2,14 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.3.0 (2026-12-18)
+
+- Choose question, delegation, continuation and command tools from the active session. Record how the two review axes ran.
+- `start-run` rejects unknown hosts and flags cross-agent handoffs. Existing ticket state remains readable.
+- `companion --name` resolves matching instructions on demand using the new content lock. Inventory moved from `start-run` to `companion`.
+- Reopen G2 work through code, verification and review. Reject approvals on unrelated transitions.
+- Add cross-agent scenarios and integration tests for handoff, companion resolution and G2.
+
 ## 0.2.3 (2026-12-17)
 
 ### Fixed

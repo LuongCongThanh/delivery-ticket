@@ -158,7 +158,7 @@ fn allowed(from: &str, to: &str) -> bool {
         "test-real" => &["code", "verify", "blocked", "respec"],
         "verify" => &["code", "review", "blocked", "respec"],
         "review" => &["code", "g2", "blocked", "respec"],
-        "g2" => &["review", "ship", "respec"],
+        "g2" => &["code", "ship", "respec"],
         "ship" => &["done", "respec"],
         "done" => &["respec"],
         "respec" => &[
@@ -289,12 +289,19 @@ pub fn transition(t: &mut Ticket, a: &Args, real_api: bool) -> Output {
     let to = a.get("to");
     // why: an approval covers the code the user saw. Whatever leads back to G2 makes the earlier one void.
     if present(&s["gates"]["g2"])
-        && (to == "g2" || s["phase"] == "respec" && !matches!(to, "ship" | "done"))
+        && (to == "g2"
+            || s["phase"] == "g2" && to == "code"
+            || s["phase"] == "respec" && !matches!(to, "ship" | "done"))
     {
         s["gates"]["g2"] = Value::Null
     }
     let gate = a.get("gate");
     if !gate.is_empty() {
+        if s["phase"] != gate || !matches!((gate, to), ("g1", "code" | "g2") | ("g2", "ship")) {
+            return Err(format!(
+                "--gate {gate} must approve the matching gate transition"
+            ));
+        }
         if !s["gates"].is_null() && !s["gates"].is_object() {
             return Err("gates must be an object".into());
         }

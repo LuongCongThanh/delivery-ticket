@@ -1,8 +1,8 @@
 ---
 name: delivering-tickets
-description: Deliver or resume one ticket end to end, spec through push, in any project (Jira, GitHub issue, or a markdown ticket). Use when the user names a ticket key, URL or file to work on ("làm ticket PROJ-260", "làm tiếp #45", "deliver docs/tickets/login.md"). A code review with no ticket to deliver is out of scope.
+description: Deliver or resume a Jira ticket, GitHub issue or markdown ticket through push. Use for requests to work on a ticket key, URL or file ("làm ticket PROJ-260", "làm tiếp #45", "deliver docs/tickets/login.md"), resume a delivery phase, onboard a project for ticket delivery or update delivering-tickets.
 argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard] | --update
-version: 0.2.3
+version: 0.3.0
 ---
 
 # delivering-tickets
@@ -19,10 +19,10 @@ One command drives a ticket through a closed loop. Each run reads the state, exe
 
 ## Start of every run
 
-1. No `delivery.config.json` in the project root, or `--onboard` → `reference/onboarding.md` first, then come back here.
-2. `<dt> start-run --key <KEY>`, alone. It checks the config, the companion skills, the state, the branch and the snapshot fingerprints, and prints the `DT` prefix, the phase, `next`, the agent detected and the `READ <file>` lines. Its output stands in for reading `state.json`. `NO STATE` → phase 1.
-3. Read each file listed by `READ` once. Follow the agent adapter for questions and delegation, the shared rules for every phase, and the resume instructions before continuing the phase.
-4. *Source check* (below), then start from `next`. A `[phase]` argument overrides `phase`, never an unanswered gate.
+1. Identify the host (claude, codex or copilot) and follow [runtime rules](reference/runtime.md). No `delivery.config.json` or `--onboard` → `reference/onboarding.md` first, then return here.
+2. Run `<dt> start-run --key <KEY> --agent <host>` alone. On `AGENT unknown` or a host mismatch, retry with the correct host before any ticket work. `NO STATE` → phase 1.
+3. Read every `READ` path once. Resolve flags and handoffs in `reference/resume.md` before phase work. `start-run` supplies the state summary.
+4. *Source check* (below), then start from `next`. Treat `[phase]` as a requested destination. Follow allowed transitions and complete outstanding checks and gates first.
 
 ## Loop
 
@@ -48,7 +48,7 @@ source changed ──→ enter or continue respec ──⛔GΔ──→ reopened
 | ship | the ticket commit |
 | done | retro note, pushed, final report |
 
-`start-run` and `transition-state` print the phase's file as a `READ` line (`phases/<n>-<phase>.md`; a bug's spec phase: `phases/1-bug.md`). The phase file names the companion skills it uses; one is missing → `reference/companion-skills.md`.
+`start-run` and `transition-state` emit `READ` paths for phase changes. Before using each companion, follow the resolution rule in `reference/runtime.md`.
 
 ## Mode
 
@@ -78,7 +78,7 @@ At the start of every run and right before the commit, compare the remote versio
 A **gate** is the user's decision (G1, GΔ, G2); a **check** is a command that goes green or red. Each gate's content is defined in the phase that runs it (G1: phase 2, GΔ: respec, G2: phase 5). A gate has two parts:
 
 1. **Summary message**: everything the phase lists for the gate, as compact tables, with a recommendation on each open point.
-2. **Decisions**: only the points that need an answer, asked the way the agent adapter says (a question tool when the agent has one, otherwise numbered questions Q1, Q2 … each with a recommended answer). Group related points; recommended option first.
+2. **Decisions**: ask only unresolved points using the runtime question rule. Group related points, recommended option first.
 
 A gate is answered when every open point has an answer; store it before moving on (spec section 5 rows: `<dt> spec-decision`).
 
@@ -86,7 +86,7 @@ A gate is answered when every open point has an answer; store it before moving o
 
 ## Sub-agents
 
-The main session orchestrates. Work that reads many files or runs many turns goes to a sub-agent when the agent adapter says the agent has them; otherwise it runs in the main session with a clear point after it.
+The main session orchestrates. Use the runtime delegation rule for the work below.
 
 | Where | Sub-agent | Lite |
 | --- | --- | --- |
@@ -94,11 +94,11 @@ The main session orchestrates. Work that reads many files or runs many turns goe
 | Phase 1-bug: code map; diagnosis | one each | same |
 | Phase 3, each slice | one per slice | main session |
 | test-real + verify | one for both | main session |
-| Phase 5: `code-review` axes | the two `code-review` spawns | same |
-| Phase 5: fix loop, and work the user adds at G2 | one for every round, continued | same |
+| Phase 5: `code-review` axes | execution modes in phase 5 | same |
+| Phase 5: fix loop | continue the same worker across rounds when available | same |
 
 Gates, respec, docs, ship and done stay in the main session; done's retro note draws on what went wrong in this session.
 
 - A sub-agent ends at "write state, return" (`reference/sub-agent.md`); whatever a phase file says after that point, the main session does.
-- **Continue, never respawn**: answers and the next round go to the same sub-agent when the agent can message it.
+- **Handoff**: persist the next action, partial decisions and slice handoff before changing workers or sessions.
 - **Prompt = addresses**: the `DT` line, key, slice or phase, mode, and the paths to read (`reference/sub-agent.md` first, then `reference/rules.md`, the phase file, the overlay, `DOCS` and gotchas lines `start-run` prints for the phase, `state.json`, the slice's plan and spec rows).

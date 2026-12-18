@@ -28,6 +28,7 @@ Copy again after each rebuild: between releases the version does not change, so 
 | --- | --- |
 | `lib.rs` | the command table (name, arguments, options), argument parsing, dispatch |
 | `config.rs`, `project.rs`, `state.rs`, `workflow.rs`, `start.rs`, `gate.rs` | config and schema, project and git access, ticket state, phases, resume, slice checks |
+| `verification.rs`, `metrics.rs` | Full verification inputs, evidence freshness and observed ticket metrics |
 | `docs.rs`, `trace.rs`, `design.rs`, `report.rs`, `scope.rs`, `staged.rs`, `ship.rs`, `evidence.rs`, `fingerprint.rs`, `decision.rs` | reading ticket documents, and one check or writer each |
 | `capabilities/` | one module per capability command |
 | `hooks.rs`, `install_hooks.rs`, `pin.rs` | the hooks, their installation, the pinned version and its cache |

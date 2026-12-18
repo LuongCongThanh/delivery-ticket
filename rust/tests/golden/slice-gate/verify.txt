@@ -9,22 +9,22 @@ GREEN script:audit all (<seconds> s)
 GREEN scope — ok
 RED   ac-trace (<seconds> s)
       FAIL trace: AC01: needs an E2E test
-      log: <tmp>/delivering-tickets/proj-1/verify/ac-trace.log
-summary: .delivery/proj-1/logs/gate/verify/summary.md
+      log: <tmp>/delivering-tickets/proj-1/verify-partial/ac-trace.log
+summary: .delivery/proj-1/logs/gate/verify-partial/summary.md
 GATE RED
 --- stderr
---- wrote .delivery/proj-1/logs/gate/verify/summary.md
-# Gate verify
+--- wrote .delivery/proj-1/logs/gate/verify-partial/summary.md
+# Gate verify-partial
 
 | Step | Status | Time | Log / note |
 | --- | --- | --- | --- |
-| lint | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/lint.log` |
-| typecheck | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/typecheck.log` |
-| tests | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/tests.log` |
-| cap:i18n | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/cap_i18n.log` |
-| script:audit all | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/script_audit_all.log` |
+| lint | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/lint.log` |
+| typecheck | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/typecheck.log` |
+| tests | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/tests.log` |
+| cap:i18n | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/cap_i18n.log` |
+| script:audit all | GREEN | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/script_audit_all.log` |
 | scope | GREEN | 0 s | ok |
-| ac-trace | RED | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify/ac-trace.log` |
+| ac-trace | RED | <seconds> s | `<tmp>/delivering-tickets/proj-1/verify-partial/ac-trace.log` |
 
 ### ac-trace
 

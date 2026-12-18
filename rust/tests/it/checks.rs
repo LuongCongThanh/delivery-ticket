@@ -1045,8 +1045,8 @@ fn slice_gate_widens_for_verify_and_final() {
             &["--label", "verify", "--files", "src/discount.js", "--trace"],
         ),
     );
-    assert!(gate_log("verify", "tests").starts_with("$ echo related "));
-    assert!(gate_log("verify", "typecheck").starts_with("$ echo scoped "));
+    assert!(gate_log("verify-partial", "tests").starts_with("$ echo related "));
+    assert!(gate_log("verify-partial", "typecheck").starts_with("$ echo scoped "));
 }
 
 #[test]
@@ -1274,14 +1274,15 @@ fn verify_is_red_for_a_planned_e2e_spec_it_was_not_given() {
     gate(&[])
         .code(1)
         .has("RED   e2e — cannot read the plan to sort the changed specs not given with --specs (");
-    // Without a command to run them, a spec cannot be asked for.
+    // Missing runner configuration cannot waive a planned spec.
     let p2 = project(
         json!({"commands":{"testFiles":"echo t {files}"}}),
         &[("docs/tickets/PROJ-1/PROJ-1-plan.md", plan)],
     );
     p2.write("e2e/shown.spec.ts", "test('TC-A-001: total')");
     p2.dt_env(&args("slice-gate", &["--label", "verify"]), &env)
-        .lacks(red);
+        .code(1)
+        .has(red);
 }
 
 #[test]
@@ -1668,4 +1669,63 @@ fn verification_rejects_stale_ship_and_records_failed_command_exit() {
     ))
     .code(0);
     assert!(p.json(STATE)["gates"]["g2"].is_null());
+}
+
+#[test]
+fn verification_keeps_full_evidence_separate_and_detects_missing_summary() {
+    let p = project(json!({"commands":{"testFiles":"echo success"}}), &[]);
+    p.write("src/discount.js", "new");
+    full_verify(&p).code(0);
+    let summary = ".delivery/proj-1/logs/gate/verify/summary.md";
+    let before = p.read(summary);
+    let tmp = p.path(".git").display().to_string();
+    p.dt_env(
+        &args("slice-gate", &["--label", "verify", "--files", "README.md"]),
+        &[("TMP", &tmp), ("TEMP", &tmp), ("TMPDIR", &tmp)],
+    )
+    .code(0);
+    assert_eq!(p.read(summary), before);
+    std::fs::remove_file(p.path(summary)).unwrap();
+    p.dt(&args("check-verification", &[]))
+        .code(1)
+        .has("summary");
+}
+
+#[test]
+fn verification_runs_full_trace_even_without_flags() {
+    let p = project(json!({}), &[]);
+    std::fs::remove_file(p.path(SPEC_FILE)).unwrap();
+    full_verify(&p).code(1).has("RED   ac-trace");
+    p.dt(&args("check-verification", &[])).code(1);
+}
+
+#[test]
+fn verification_requires_actual_related_tests() {
+    let p = project(
+        json!({"commands":{"testFiles":"echo ran"},"capabilities":{"related-tests":{"enabled":true,"tool":"{dt} related-tests --run {files}","fallbackDepth":0}},"gate":{"verification":[{"pattern":"^src/","check":"tests"}]}}),
+        &[],
+    );
+    p.write("src/discount.js", "new");
+    full_verify(&p).code(1).has("NOT_RUN tests");
+    p.dt(&args("check-verification", &[])).code(1);
+}
+
+#[test]
+fn verification_invalid_plan_preserves_last_record() {
+    let p = project(json!({}), &[]);
+    full_verify(&p).code(0);
+    let file = ".delivery/proj-1/verification.json";
+    let before = p.read(file);
+    p.write(
+        "delivery.config.json",
+        r#"{"gate":{"verification":[{"pattern":"[","check":"tests"}]}}"#,
+    );
+    full_verify(&p).code(2).has("gate.verification");
+    assert_eq!(p.read(file), before);
+    if cfg!(windows) {
+        p.write("delivery.config.json", "{}");
+        p.write("bad%.rs", "x");
+        full_verify(&p).code(2).has("filename");
+        assert_eq!(p.read(file), before);
+    }
 }

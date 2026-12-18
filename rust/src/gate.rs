@@ -88,11 +88,10 @@ impl Step {
 pub fn plan(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
     let mut opts = Args::default();
     opts.options.insert("label".into(), vec!["verify".into()]);
-    opts.options.insert("trace".into(), vec!["true".into()]);
     opts.options
         .insert("specs".into(), vec![a.get("specs").into()]);
     let mut lines = vec![];
-    for step in steps(cfg, s, key, &opts)? {
+    for step in steps(cfg, s, key, &opts)?.checks {
         lines.push(match &step {
             Step::Skip("tests", why) => format!("N/A tests — {why}"),
             Step::Skip(n, why) => format!("SKIP {n} — {why}"),
@@ -200,7 +199,12 @@ fn missed_specs(
         unread,
     })
 }
-fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, String> {
+struct GatePlan {
+    changed: Vec<String>,
+    checks: Vec<Step>,
+}
+
+fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<GatePlan, String> {
     if !key
         .chars()
         .all(|c| c.is_alphanumeric() || "-_.#".contains(c))
@@ -223,7 +227,7 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     });
     let caps = &cfg["capabilities"];
     let review = Regex::new(r"^(verify|review-r[0-9]+)$").unwrap();
-    let missed = if review.is_match(a.get("label")) && config::command(cfg, "e2eSpecs").is_some() {
+    let missed = if review.is_match(a.get("label")) {
         missed_specs(cfg, key, &files, &specs)?
     } else {
         Default::default()
@@ -421,7 +425,9 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     }
     result.push(Step::Scope);
     let no_real = !a.get("trace-no-real").is_empty();
-    if no_real || !a.get("trace").is_empty() {
+    if a.get("label") == "verify" && a.get("files").is_empty() {
+        result.push(Step::Trace(false));
+    } else if no_real || !a.get("trace").is_empty() {
         result.push(Step::Trace(no_real));
     }
     if wide {
@@ -452,7 +458,10 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             }
         }
     }
-    Ok(result)
+    Ok(GatePlan {
+        changed,
+        checks: result,
+    })
 }
 
 fn execute(command: &str, timeout: Duration) -> Result<(bool, String, Option<i32>), String> {
@@ -487,10 +496,14 @@ fn excerpt(log: &str) -> Vec<String> {
         .collect()
 }
 pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
-    let label = a.get("label");
+    let label = match a.get("label") {
+        "verify" if !a.get("files").is_empty() => "verify-partial",
+        label => label,
+    };
     if label.contains(['/', '\\', ':']) || matches!(label, "." | "..") {
         return Err("Invalid gate label".into());
     }
+    let plan = steps(cfg, s, key, a)?;
     let timeout = Duration::from_millis(config::integer(cfg, "/gate/timeoutMs"));
     let raw = std::env::temp_dir()
         .join("delivering-tickets")
@@ -507,10 +520,10 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
     let mut details = vec![];
     let mut bad = false;
     let safe = Regex::new("[^a-zA-Z0-9-]+").unwrap();
-    let full = label == "verify" && a.get("files").is_empty();
+    let full = label == "verify";
     let mut checks = vec![];
     let fingerprint = if full {
-        let digest = verification::fingerprint(cfg, &verification::files(cfg, s, key)?)?;
+        let digest = verification::fingerprint(cfg, &plan.changed)?;
         fs::create_dir_all(verification::path(cfg, key).parent().unwrap())
             .map_err(|e| e.to_string())?;
         verification::save(
@@ -522,7 +535,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
     } else {
         String::new()
     };
-    for step in steps(cfg, s, key, a)? {
+    for step in plan.checks {
         let mut exit_code = None;
         let started = Instant::now();
         let (name, status, seconds, note, log, errors) = match step {
@@ -571,13 +584,26 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
                 let start = Instant::now();
                 let (ok, log, code) = execute(&cmd, timeout)?;
                 exit_code = code;
+                // The bundled selector exits successfully on an empty selection.
+                // Only its first output line describes whether a runner started.
+                let empty = name == "tests" && log.lines().nth(1) == Some("RELATED TESTS 0");
                 let f = raw.join(format!("{}.log", safe.replace_all(&name, "_")));
                 fs::write(&f, &log).map_err(|e| e.to_string())?;
                 (
                     name,
-                    if ok { "GREEN" } else { "RED" },
+                    if empty {
+                        "NOT_RUN"
+                    } else if ok {
+                        "GREEN"
+                    } else {
+                        "RED"
+                    },
                     Some(format!("{:.1}", start.elapsed().as_secs_f64())),
-                    String::new(),
+                    if empty {
+                        "no related tests selected".into()
+                    } else {
+                        String::new()
+                    },
                     Some(f.to_string_lossy().replace('\\', "/")),
                     if ok { vec![] } else { excerpt(&log) },
                 )
@@ -638,12 +664,13 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
         scope::directories(cfg, key)[1]
     );
     fs::create_dir_all(Path::new(&summary).parent().unwrap()).map_err(|e| e.to_string())?;
-    fs::write(&summary, rows.join("\n")).map_err(|e| e.to_string())?;
+    let body = rows.join("\n");
+    fs::write(&summary, &body).map_err(|e| e.to_string())?;
     if full {
         verification::save(
             cfg,
             key,
-            &serde_json::json!({"fingerprint":fingerprint,"checks":checks}),
+            &serde_json::json!({"fingerprint":fingerprint,"checks":checks,"summaryHash":verification::summary_hash(&body)}),
         )?;
     }
     out.extend([format!("summary: {summary}"), verdict.into()]);

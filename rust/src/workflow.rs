@@ -203,6 +203,19 @@ fn guards(s: &Value, to: &str, real_api: bool, resolve: &str) -> Vec<String> {
     }
     let commits = items(&s["commits"]);
     let slices = items(&s["slices"]);
+    if text(&s["type"]) == "bug" {
+        if !s["bug"].is_object() {
+            p.push("bug needs a bug object".into());
+        } else if !s["bug"]["debugTags"].is_null() && !s["bug"]["debugTags"].is_array() {
+            p.push("bug.debugTags must be an array".into());
+        } else if !slices.is_empty() && from == "g1" && to == "code" {
+            for field in ["redCommand", "rootCause", "seam"] {
+                if !present(&s["bug"][field]) {
+                    p.push(format!("bug.{field} is required"));
+                }
+            }
+        }
+    }
     let wip = to == "review"
         && matches!(from, "test-real" | "verify" | "blocked")
         && commits

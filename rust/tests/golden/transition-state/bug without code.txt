@@ -21,6 +21,13 @@ READ <skill>/phases/5-review.md
   "blocked": [],
   "commits": [],
   "sources": {},
+  "bug": {
+    "origins": [],
+    "redCommand": null,
+    "rootCause": null,
+    "seam": null,
+    "debugTags": []
+  },
   "sessions": [
     {
       "id": "s-1",

@@ -100,6 +100,22 @@ pub fn problems(state: &Value, expected: &str, real_api: bool) -> Vec<String> {
     if present(&state["type"]) && !matches!(text(&state["type"]), "story" | "bug") {
         out.push("type must be story | bug".into());
     }
+    if text(&state["type"]) == "bug" {
+        if phase != "spec" && !state["bug"].is_object() {
+            out.push("bug needs a bug object".into());
+        } else if state["bug"].is_object() {
+            if !state["bug"]["debugTags"].is_null() && !state["bug"]["debugTags"].is_array() {
+                out.push("bug.debugTags must be an array".into());
+            }
+            if !items(&state["slices"]).is_empty() {
+                for field in ["redCommand", "rootCause", "seam"] {
+                    if !present(&state["bug"][field]) {
+                        out.push(format!("bug.{field} is required"));
+                    }
+                }
+            }
+        }
+    }
     let blocked_at_spec = phase == "blocked" && blocked.iter().all(|b| b["resumePhase"] == "spec");
     if phase != "spec" && !blocked_at_spec {
         for field in ["branch", "next", "mode"] {

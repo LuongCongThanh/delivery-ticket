@@ -144,6 +144,107 @@ fn check_state() {
 }
 
 #[test]
+fn bug_state_requires_diagnosis_evidence_when_code_is_planned() {
+    let missing = ticket(json!({
+        "type": "bug",
+        "bug": null,
+        "phase": "plan",
+        "slices": [{"id":"S1","status":"todo","dependsOn":[],"acs":["AC01"]}]
+    }));
+    missing
+        .dt(&args("check-state", &[]))
+        .code(1)
+        .has("bug needs a bug object");
+
+    let incomplete = ticket(json!({
+        "type": "bug",
+        "bug": {"origins":[],"redCommand":null,"rootCause":null,"seam":null,"debugTags":[]},
+        "phase": "plan",
+        "slices": [{"id":"S1","status":"todo","dependsOn":[],"acs":["AC01"]}]
+    }));
+    incomplete
+        .dt(&args("check-state", &[]))
+        .code(1)
+        .has("bug.redCommand is required")
+        .has("bug.rootCause is required")
+        .has("bug.seam is required");
+}
+
+#[test]
+fn bug_short_g2_requires_a_bug_object_but_allows_no_code_diagnosis() {
+    let valid = ticket(json!({
+        "type":"bug",
+        "phase":"g1",
+        "bug":{"origins":[],"redCommand":null,"rootCause":null,"seam":null,"debugTags":[]},
+        "slices":[]
+    }));
+    valid
+        .dt(&args(
+            "transition-state",
+            &[
+                "--to",
+                "g2",
+                "--gate",
+                "g1",
+                "--next",
+                "present short G2",
+                "--reason",
+                "bug needs no code",
+            ],
+        ))
+        .code(0)
+        .has("TRANSITION OK g1 -> g2");
+
+    let missing = ticket(json!({
+        "type":"bug",
+        "phase":"g1",
+        "bug":null,
+        "slices":[]
+    }));
+    missing
+        .dt(&args(
+            "transition-state",
+            &[
+                "--to",
+                "g2",
+                "--gate",
+                "g1",
+                "--next",
+                "present short G2",
+                "--reason",
+                "bug needs no code",
+            ],
+        ))
+        .code(1)
+        .has("bug needs a bug object");
+
+    let incomplete_code = ticket(json!({
+        "type":"bug",
+        "phase":"g1",
+        "bug":{"origins":[],"redCommand":null,"rootCause":null,"seam":null,"debugTags":[]},
+        "slices":[{"id":"S1","status":"todo","dependsOn":[],"acs":["AC01"]}]
+    }));
+    incomplete_code
+        .dt(&args(
+            "transition-state",
+            &[
+                "--to",
+                "code",
+                "--gate",
+                "g1",
+                "--next",
+                "start slice",
+                "--reason",
+                "G1 approved",
+            ],
+        ))
+        .code(1)
+        .has("bug.redCommand is required")
+        .has("bug.rootCause is required")
+        .has("bug.seam is required");
+}
+
+#[test]
 fn check_state_reads_crlf_and_a_custom_accented_root() {
     let text = state(json!({"next":"Đọc tài liệu"})).replace('\n', "\r\n");
     let p = Project::new(
@@ -352,7 +453,7 @@ fn transitions() {
         ),
         (
             "bug without code",
-            json!({"phase":"g1","type":"bug"}),
+            json!({"phase":"g1","type":"bug","bug":{"origins":[],"redCommand":null,"rootCause":null,"seam":null,"debugTags":[]}}),
             &["--to", "g2", "--gate", "g1"],
             json!({}),
         ),

@@ -159,7 +159,7 @@ fn allowed(from: &str, to: &str) -> bool {
         "verify" => &["code", "review", "blocked", "respec"],
         "review" => &["code", "g2", "blocked", "respec"],
         "g2" => &["code", "ship", "respec"],
-        "ship" => &["done", "respec"],
+        "ship" => &["code", "done", "respec"],
         "done" => &["respec"],
         "respec" => &[
             "plan",
@@ -290,7 +290,7 @@ pub fn transition(t: &mut Ticket, a: &Args, real_api: bool) -> Output {
     // why: an approval covers the code the user saw. Whatever leads back to G2 makes the earlier one void.
     if present(&s["gates"]["g2"])
         && (to == "g2"
-            || s["phase"] == "g2" && to == "code"
+            || matches!(text(&s["phase"]), "g2" | "ship") && to == "code"
             || s["phase"] == "respec" && !matches!(to, "ship" | "done"))
     {
         s["gates"]["g2"] = Value::Null

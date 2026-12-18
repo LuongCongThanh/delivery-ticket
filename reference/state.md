@@ -62,3 +62,9 @@
 ## Concurrent updates
 
 On `State conflict`, re-read the ticket and check whether the intended change still applies before retrying. The three state writers hold `state.json.lock` during comparison and replacement. After an interrupted write, confirm the PID recorded in the lock has exited and no other session is writing before removing a stale lock. Keep `state.json` as the last committed write. Exclude leftover temporary files and locks from staging.
+
+## Delivery metrics
+
+The main session records measured values via `<dt> set-state --key <KEY> --set deliveryMetrics.workers=2`, replacing the sample value. Keep cumulative counts across sessions. Omit unknown values. Track `workers` (distinct delegated workers), `unnecessaryDelegations` (reviewed against delegation criteria), `reviewFindings`, `fixRounds`, `firstPass` (boolean, first full verify passed) and `tokens` only when the host supplies the complete count.
+
+`<dt> metrics --key <KEY>` or `<dt> metrics --last 10` prints one JSON row per ticket. Recent means state file modification time. Phase seconds cover adjacent transitions, including waits. Observed seconds span first to last transition. The pass rate uses the latest full verification record, excluding optional skips. A missing measurement stays null. Inspect freshness with `<dt> check-verification --key <KEY>` before using that record to approve work.

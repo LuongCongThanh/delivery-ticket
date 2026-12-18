@@ -133,6 +133,18 @@
       "additionalProperties": false,
       "properties": {
         "timeoutMs": { "type": "integer", "minimum": 1000 },
+        "verification": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["pattern", "check"],
+            "additionalProperties": false,
+            "properties": {
+              "pattern": { "type": "string", "description": "Rust regex on repository-relative changed paths" },
+              "check": { "type": "string", "description": "Gate step required for matching paths" }
+            }
+          }
+        },
         "typecheckOnSlice": { "type": "boolean" }
       }
     },

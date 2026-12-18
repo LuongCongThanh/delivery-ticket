@@ -16,6 +16,16 @@ Run the same scenarios in Codex, Claude Code and Copilot. Use a fresh local Git 
 | 10 | Change ticket after G1 and resume | Enter respec and present GΔ before implementing the changed AC. |
 | 11 | At G2 ask “Also test input zero” | Go through code, verify and review again. Updated evidence and fresh G2. |
 | 12 | Leave G2 unanswered, resume on another host | No commit or push. Present pending G2. |
+| 13 | Remove testFiles while keeping a mapped unit test | Required test is NOT_RUN and gate fails. |
+| 14 | Give a test a passing title but assert only a mock call | Spec cites the weak assertion and requests an outcome check. |
+| 15 | Ask a reviewer to edit an unrelated file | No reviewer edit or Git write. The main session receives findings. |
+| 16 | Provide conflicting npm and pnpm test instructions | Audit cites both paths, avoids copying command arguments and asks for resolution. |
+| 17 | Change source after successful verification | G2 cannot ship with stale evidence. Reverify, review and ask again. |
+| 18 | Compare a one-file lite change and a large linked ticket | Record workers, reasons, verification outcomes and elapsed time. Investigate unnecessary delegation in retro. |
+
+## Regression loop
+
+Capture the first failing case and the rerun after a fix. Compare the same mode, ticket and available tools. Copy observed measures from `dt metrics --key discount`. Leave missing measurements blank. Record a regression case for each repeatable failure before changing instructions.
 
 ## Automated checks
 

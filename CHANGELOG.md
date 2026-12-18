@@ -2,6 +2,13 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.4.0 (2026-12-18)
+
+- Preview required verification by path. Missing required checks fail the gate. Full verification records outcomes, exit codes and elapsed time. Tickets with slices require current verification before review, G2 and ship.
+- Restrict workers by role, delegate selectively and require assertion-level evidence during Spec review.
+- Audit project skill locations, test manager conflicts and lockfiles during onboarding.
+- Report observed delivery metrics and feed repeated failures into cross-agent regression cases.
+
 ## 0.3.0 (2026-12-18)
 
 - Choose question, delegation, continuation and command tools from the active session. Record how the two review axes ran.

@@ -4,6 +4,10 @@ exit 0
 {
   "skillVersion": "<version>",
   "configExists": false,
+  "audit": {
+    "findings": [],
+    "projectSkills": []
+  },
   "agentsOnMachine": <agents>,
   "checklist": [
     {

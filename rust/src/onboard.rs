@@ -526,6 +526,44 @@ fn hooks() -> Value {
     })
 }
 
+fn audit() -> Value {
+    let test = Regex::new(r"\b(npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b").unwrap();
+    let mut managers = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for agent in AGENTS {
+        let path = agent_file(agent).unwrap().0;
+        if let Ok(body) = fs::read_to_string(path) {
+            for (i, line) in body.lines().enumerate() {
+                for found in test.captures_iter(line) {
+                    managers
+                        .entry(found[1].to_owned())
+                        .or_default()
+                        .push(format!("{path}:{}", i + 1));
+                }
+            }
+        }
+    }
+    let mut findings = vec![];
+    if managers.len() > 1 {
+        findings.push(json!({"kind":"TEST_MANAGER_CONFLICT","references":managers}));
+    }
+    let locks = here(&[
+        "yarn.lock",
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "bun.lock",
+        "bun.lockb",
+    ]);
+    if locks.len() > 1 {
+        findings.push(json!({"kind":"MULTIPLE_LOCKFILES","references":locks}));
+    }
+    let skills: Vec<_> = here(&[".github/skills/*", ".agents/skills/*", ".claude/skills/*"])
+        .into_iter()
+        .map(|path| format!("{path}/SKILL.md"))
+        .filter(|path| Path::new(path).is_file())
+        .collect();
+    json!({"findings":findings,"projectSkills":skills})
+}
+
 fn scan(cfg: Option<Value>) -> Output {
     let exists = cfg.is_some();
     let cfg = cfg.unwrap_or(Value::Null);
@@ -542,6 +580,7 @@ fn scan(cfg: Option<Value>) -> Output {
     let scan = json!({
         "skillVersion": env!("CARGO_PKG_VERSION"),
         "configExists": exists,
+        "audit":audit(),
         "agentsOnMachine": AGENTS.iter().filter(|a| on_path(a)).collect::<Vec<_>>(),
         "checklist": checklist.collect::<Vec<_>>(),
         "packageManager": package.manager,
@@ -591,6 +630,13 @@ fn summary(scan: &Value) -> Vec<String> {
             or(&join(&scan["agentsOnMachine"], ", "), "none on PATH")
         ),
     ];
+    for issue in items(&scan["audit"]["findings"]) {
+        lines.push(format!(
+            "AUDIT {} {}",
+            word(&issue["kind"]),
+            issue["references"]
+        ));
+    }
     for entry in items(&scan["checklist"]) {
         let found = join(&entry["found"], ", ");
         let (status, found) = if found.is_empty() {

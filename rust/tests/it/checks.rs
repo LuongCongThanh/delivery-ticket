@@ -1141,7 +1141,8 @@ fn slice_gate_runs_the_specs_without_capability_e2e() {
     assert!(gate_log("it-api", "e2e").contains("test/a.e2e-spec.ts"));
     p.write("delivery.config.json", "{}");
     p.dt(&args("slice-gate", &run))
-        .line("SKIP  e2e — commands.e2eSpecs is not configured");
+        .code(1)
+        .line("NOT_RUN e2e — commands.e2eSpecs is not configured");
 }
 
 #[test]
@@ -1582,4 +1583,89 @@ fn token_shapes_of_each_service_are_caught() {
         p.write(STATE, state(json!({"notes":{"n":text}})));
         p.dt(&args("check-state", &[])).code(0);
     }
+}
+
+fn full_verify(p: &Project) -> Run {
+    let tmp = p.path(".git").display().to_string();
+    p.dt_env(
+        &args("slice-gate", &["--label", "verify"]),
+        &[("TMP", &tmp), ("TEMP", &tmp), ("TMPDIR", &tmp)],
+    )
+}
+
+#[test]
+fn verification_distinguishes_missing_required_checks_and_irrelevant_changes() {
+    let p = project(
+        json!({"gate":{"verification":[{"pattern":"^src/","check":"typecheck"}]}}),
+        &[],
+    );
+    p.write("src/discount.js", "new");
+    p.dt(&args("verification-plan", &[]))
+        .code(0)
+        .has("typecheck")
+        .has("tests");
+    full_verify(&p)
+        .code(1)
+        .has("NOT_RUN tests")
+        .has("NOT_RUN typecheck")
+        .lacks("GATE GREEN");
+    p.dt(&args("check-verification", &[])).code(1);
+    p.write("delivery.config.json",pretty(&json!({"commands":{"testFiles":"echo fine","typecheck":"echo ok"},"gate":{"verification":[{"pattern":"^src/","check":"typecheck"}]}})));
+    full_verify(&p).code(0).has("GATE GREEN");
+    p.dt(&args("check-verification", &[])).code(0);
+    let v = p.json(".delivery/proj-1/verification.json");
+    assert_eq!(v["checks"][0]["exitCode"], 0);
+    assert_eq!(v["checks"][0]["status"], "PASS");
+    p.write("src/discount.js", "newer");
+    p.dt(&args("check-verification", &[])).code(1).has("STALE");
+    p.write("src/discount.js", "a");
+    full_verify(&p).code(0).has("N/A");
+}
+
+#[test]
+fn verification_rejects_stale_ship_and_records_failed_command_exit() {
+    let p = project(json!({"commands":{"testFiles":"exit 7"}}), &[]);
+    p.write("src/discount.js", "changed");
+    p.write(
+        STATE,
+        state(json!({"phase":"g2","slices":[{"id":"S1","status":"done"}]})),
+    );
+    let ship = || {
+        p.dt(&args(
+            "transition-state",
+            &[
+                "--to", "ship", "--gate", "g2", "--next", "commit", "--reason", "approved",
+            ],
+        ))
+    };
+    ship().code(1).has("NOT_RUN");
+    let gate = || full_verify(&p);
+    gate().code(1);
+    assert_eq!(
+        p.json(".delivery/proj-1/verification.json")["checks"][0]["exitCode"],
+        7
+    );
+    ship().code(1).has("incomplete");
+    p.write(
+        "delivery.config.json",
+        r#"{"commands":{"testFiles":"echo success"}}"#,
+    );
+    gate().code(0);
+    p.write("src/discount.js", "newer");
+    ship().code(1).has("STALE");
+    gate().code(0);
+    ship().code(0);
+    p.dt(&args(
+        "transition-state",
+        &[
+            "--to",
+            "code",
+            "--next",
+            "reverify",
+            "--reason",
+            "changed before commit",
+        ],
+    ))
+    .code(0);
+    assert!(p.json(STATE)["gates"]["g2"].is_null());
 }

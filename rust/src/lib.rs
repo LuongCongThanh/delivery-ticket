@@ -12,6 +12,7 @@ mod http;
 mod imports;
 mod install;
 mod install_hooks;
+mod metrics;
 mod onboard;
 mod pin;
 mod project;
@@ -24,6 +25,7 @@ mod start;
 mod state;
 mod trace;
 mod update;
+mod verification;
 mod workflow;
 use project::Ticket;
 use serde_json::Value;
@@ -46,6 +48,9 @@ const COMMANDS: &[(&str, &str, &[&str])] = &[
     ("spec-decision", r#"--key <KEY> (--q <Qn> --decision <text> --source <text> | --add "<row>")"#, &["key", "q", "decision", "source", "add"]),
     ("check-test-design", "--key <KEY>", &["key"]),
     ("check-scope", "--key <KEY> [--since <ref>]", &["key", "since"]),
+    ("metrics", "--key <KEY> | --last <N>", &["key","last"]),
+    ("verification-plan", "--key <KEY> [--specs a,b]", &["key","specs"]),
+    ("check-verification", "--key <KEY>", &["key"]),
     ("slice-gate", "--key <KEY> --label <slice|final|verify|review-rN> [--files a,b] [--specs a,b] [--trace | --trace-no-real]", &["key", "label", "files", "specs", "trace", "trace-no-real"]),
     ("check-ac-trace", "--key <KEY> [--since <ref>] [--no-real]", &["key", "since", "no-real"]),
     ("collect-evidence", "--key <KEY> [--results <playwright, vitest or jest json>]... [--kind e2e|real]", &["key", "results", "kind"]),
@@ -208,7 +213,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
         "save-snapshot" => a.get("name").is_empty() || a.get("from").is_empty(),
         _ => false,
     };
-    if incomplete || arguments.starts_with("--key") && key.is_empty() {
+    if incomplete || arguments.starts_with("--key") && key.is_empty() && command != "metrics" {
         return Err(usage);
     }
     if matches!(key, "." | "..") || key.contains(['/', '\\', ':']) {
@@ -248,6 +253,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
     }
     let config = config.unwrap_or(Value::Null);
     match command.as_str() {
+        "metrics" => return metrics::run(&config, &a),
         "test-titles" => return staged::titles(&config, a.get("base")),
         "install-hooks" => return install_hooks::run(&config, &a),
         "check-test-design" => return design::run(&config, key),
@@ -275,8 +281,22 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
         "check-ac-trace" => {
             return trace::run(&config, state, key, a.get("since"), a.has("no-real"))
         }
+        "verification-plan" => return gate::plan(&config, state, key, &a),
+        "check-verification" => return verification::check(&config, state, key),
         "slice-gate" => return gate::run(&config, state, key, &a),
         _ => {}
+    }
+    if command == "transition-state"
+        && matches!(
+            (state["phase"].as_str(), a.get("to")),
+            (Some("verify"), "review") | (Some("review"), "g2") | (Some("g2"), "ship")
+        )
+        && (!state::items(&state["slices"]).is_empty() || verification::path(&config, key).exists())
+    {
+        let result = verification::check(&config, state, key)?;
+        if result.0 != 0 {
+            return Ok(result);
+        }
     }
     if state.is_null() {
         return Err(if command == "check-source-fingerprint" {

@@ -4,7 +4,7 @@ Goal: one short doc that tells, per AC, what changes where (this project, anothe
 
 ## Steps
 
-Steps 1–2 run in **one sub-agent** when the agent has them (SKILL.md → *Sub-agents*): raw ticket and document payloads stay out of the main context. It writes `state.json` (`title`, `sources`) and the snapshots, and returns a per-AC fact digest (≤ 60 lines: AC id, short text bound to the source wording, owner, APIs, unclear points). The main session continues from step 3 with that digest.
+Run steps 1–2 together, delegating large inputs to a researcher (SKILL.md → *Sub-agents*): raw ticket and document payloads stay out of the main context. It writes `state.json` (`title`, `sources`) and the snapshots, and returns a per-AC fact digest (≤ 60 lines: AC id, short text bound to the source wording, owner, APIs, unclear points). The main session continues from step 3 with that digest.
 
 0. **Branch and work tree** (new ticket, main session, before reading sources):
    1. Ask which branch is the integration branch (recommend the current one). A new branch → ask its base in the same question (recommend the config's `git.baseBranch`).
@@ -18,7 +18,7 @@ Steps 1–2 run in **one sub-agent** when the agent has them (SKILL.md → *Sub-
    - **AC quotes.** An AC sentence quoted by a second document (API doc, sub-task) is compared with the main source's wording; a mismatch is a section 5 row decided by the main source.
    - Facts the sources cannot give (a library's behaviour, a standard, an external API) → `research` companion skill, findings to `.delivery/<key>/sources/research.md`.
 3. **Earlier delivery.** `git log --grep <KEY>` finds commits, or the ticket is reopened → the run is a delta on that code: set `state.sinceRef` to the parent of the first commit that brought this ticket's code, and list the delivered ACs in spec section 1. That code already merged into `git.baseBranch` and this run on a new branch → `sinceRef` is the new branch point (`git merge-base HEAD <baseBranch>`) instead: an older ref makes `check-scope` and `check-ac-trace` count every commit merged since.
-4. **Code map.** One sub-agent (a read-only explorer when the agent has one): for each AC, which file today renders or calls the thing the AC changes (file paths only). Their content is read in phase 3, slice by slice.
+4. **Code map.** Map locally or use a read-only explorer for broad searches: for each AC, which file today renders or calls the thing the AC changes (file paths only). Their content is read in phase 3, slice by slice.
 5. **Classify each AC** by owner: `local` (this project's code changes), `display` (this project only shows data another service starts returning), `external` (another team or service does all of it; this project verifies). When another service owns a computation, this project never recomputes it.
 6. **Mode.** Apply SKILL.md → *Mode* (an explicit `--lite` / `--full` wins). Store `state.mode`; G1 confirms it.
 7. **Gaps.** Answer every doubt from the sources first (ticket, linked docs, API contract, mockup notes, existing code, the project glossary and ADRs), then from the *Default answers* below. Only what neither settles becomes an open question. A default answer is a section 5 row with source `default: <rule>` and its evidence; G1 shows it in the summary table, where the user can overturn it.

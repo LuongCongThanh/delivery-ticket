@@ -150,3 +150,22 @@ fn old_script_commands_are_reported_with_their_replacement() {
             .has("with `{dt} api`");
     }
 }
+
+#[test]
+fn audit_detects_conflicting_test_commands_without_copying_instructions() {
+    let p = Project::new(
+        Value::Null,
+        &[
+            ("AGENTS.md", "Use pnpm test\n"),
+            ("CLAUDE.md", "Run npm test TOKEN=private\n"),
+            (".github/skills/qa/SKILL.md", "qa"),
+        ],
+    );
+    p.dt(&["onboard", "--scan"])
+        .code(0)
+        .has("TEST_MANAGER_CONFLICT")
+        .has("AGENTS.md:1")
+        .has("CLAUDE.md:1")
+        .has(".github/skills/qa")
+        .lacks("TOKEN=private");
+}

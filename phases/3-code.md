@@ -1,6 +1,6 @@
 # Phase 3 — test-driven code
 
-Who runs it: SKILL.md → *Sub-agents* (full: one sub-agent per slice; lite or no sub-agents: the main session).
+Who runs it: SKILL.md → *Sub-agents* (keep small slices local and assign at most one writer per active slice).
 
 **Read only:** `state.json` (`next`, the `handoff` of the slice's `dependsOn`), the slice row in plan section 0, its AC rows in plan sections 1–2 and spec sections 2 and 5, the project's standards and test docs (config `docs`), and the project gotchas the topic needs (`paths.gotchas`). Another slice's code: search its signature. The report and the whole spec / plan stay closed.
 
@@ -34,7 +34,7 @@ One command, one call. It runs the config's commands (lint, typecheck when fast,
 
 `--specs` runs through `commands.e2eSpecs`, whatever the runner (Playwright, or an API suite on Vitest) and whether or not capability `e2e` is on. `RED tests — test files not found` → correct the path in `--files`.
 
-`GATE RED` → read only the failing rows; open the named log only when that is not enough. Fix, run again.
+`NOT_RUN` → follow `reference/verification.md`. `GATE RED` → read only the failing rows; open the named log only when that is not enough. Fix, run again.
 
 After the last slice, run it once over every changed file with `--label final --trace-no-real` (adds `check-ac-trace --no-real`) and, when the ticket has E2E specs, `--specs <all of them>`: the gate runs no spec it is not given.
 

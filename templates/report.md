@@ -21,11 +21,17 @@
 
 Evidence index: `evidence/<KEY>/INDEX.md`. Look first: <folders or files>.
 
+### Verification
+
+Link the gate summary and `verification.json`. List optional skips with reasons and any accepted exceptions. Include the assertion file and line in each AC’s test notes.
+
 ## 3. External requests
 
 <Each per `templates/external-request.md`, with status: waiting / resolved (date).>
 
 ## 4. Code review
+
+Review mode and isolation limitations (if any).
 
 ### 4.1 Standards
 

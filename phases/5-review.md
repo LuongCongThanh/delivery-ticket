@@ -17,21 +17,21 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    ```bash
    # Standards: code and tests the ticket wrote (no ticket docs, evidence, state, snapshots)
    git diff <base> -U1 -- . ':!evidence' ':!.delivery' ':!docs/tickets' <config review.excludeStandards> > .delivery/<key>/logs/review-standards.diff
-   # Spec: production code only; tests reach it as titles grouped by file
+   # Spec: production diff and a test index for locating assertions
    git diff <base> -- <config review.sourcePaths> <config review.excludeTests> > .delivery/<key>/logs/review-spec.diff
    <dt> test-titles --base <base> > .delivery/<key>/logs/review-test-titles.txt
    ```
 
    Confirm both diffs are non-empty. A test-only ticket leaves `review-spec.diff` empty: Spec then reads the standards diff + titles. Respec: `<base>` = `delta.base`, paths = `delta.files`.
 3. **Review.** Apply the `code-review` companion in every mode. Use its Standards and Spec criteria with the following execution order, which overrides its parallelism requirement. Prefer two fresh parallel workers (`parallel`), then two fresh workers in sequence (`sequential`), then two separate main-session passes (`main`). Save Standards before starting Spec in sequential or main mode. Keep each axis on its assigned inputs. Record the actual mode in the report and disclose shared context in main mode. Give it, so it does not look for an issue tracker:
-   - fixed point `<base>` and the diff files of step 2 instead of its own diff: Standards reads `review-standards.diff`, Spec reads `review-spec.diff` + `review-test-titles.txt`;
+   - fixed point `<base>` and the diff files of step 2 instead of its own diff: Standards reads `review-standards.diff`, Spec reads `review-spec.diff` and uses `review-test-titles.txt` to open each mapped test body and its assertion helpers;
    - spec: `docs/tickets/<KEY>/<KEY>-spec.md` (+ plan when full, + API contract) and `state.userRequested` (in scope, not creep);
    - standards sources: the files in config `docs.standards` and `docs.testing`;
-   - extra brief for **Spec**: "For every AC, name the tests that assert its outcome. Flag ACs or branches with no test, tests that only assert a mock was called or an element exists instead of the AC's result, and visual baselines that contradict the AC." Attach the `check-ac-trace` output;
+   - extra brief for **Spec**: "For every AC, cite the assertion file:line, expected outcome and how the test observes it. A title alone provides no proof. Mark unreadable or missing assertions unverified. Flag ACs or branches with no test, tests that only assert a mock was called or an element exists instead of the AC's result, and visual baselines that contradict the AC." Attach the `check-ac-trace` output;
    - extra brief for **Standards**: "Test files are in scope; judge them against the project's test docs.";
    - both reports in the config's `language`, under 600 words (lite: 400), each finding with file:line and the quoted standard or AC line.
 
-   Save each report to `.delivery/<key>/logs/review-standards.md` / `review-spec.md`.
+   The main session saves each report to `.delivery/<key>/logs/review-standards.md` / `review-spec.md`.
 4. **Verify** findings that would change code: open the cited lines yourself before acting; reviewers can be wrong.
 5. **Fix loop: stick to the ACs, at most 2 rounds.** No finding changes code → no rounds. Round 1 applies every verified `fix` / `revert` as one batch, then runs the round check once; round 2 handles only what round 1 left red or broke. Still open after round 2 → report it and put it to the user at G2 (fix now / follow-up).
    - fix: hard standard violations in the diff; implementation that contradicts an AC or the contract; missing or weak tests for an AC.
@@ -39,11 +39,11 @@ Goal: the code **and the tests** are right and follow the ACs. Mandatory in ever
    - report only: smells, pre-existing issues, points for the product owner or another team. Ask before reverting anything in `state.userRequested`.
    - each fix: regression test first when there is a seam.
    - round check, once per round: `<dt> slice-gate --key <KEY> --label review-r<n> --trace [--specs <the ticket's E2E specs>]`, with every changed spec the plan names (phase 4 step 1); changed UI → re-record its evidence (phase 4 steps 2–3).
-6. **Write** the report section *Code review* within the report's size cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
+6. After any fix, rerun phase 4 checks and refresh evidence for the final tree while staying in review. Recheck affected assertions and findings against the updated diff. Run `<dt> check-verification --key <KEY>` before G2. **Write** the report section *Code review* within the report's size cap: Standards and Spec separate, one row per finding (id, file:line, verdict fixed / reported / reverted, short reason; smells grouped); *AC ↔ test*; *Scope*; *Requested changes*. Complete every other section, then `<dt> check-report --key <KEY>`; fix every gap before G2.
 7. **G2** (main session, SKILL.md → *Gates*):
-   1. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
+   1. Record observed session totals per [delivery metrics](../reference/state.md#delivery-metrics) before approval. `<dt> check-state --key <KEY>` again, then `<dt> check-ship --key <KEY>`. Each WARN / FAIL line is a G2 decision (base branch not merged, foreign commits, a guard that will block the commit).
    2. `<dt> transition-state --key <KEY> --to g2 --next "present G2" --reason "review complete"`.
-   3. Present G2: the step-1 decisions; review summary; scope (shared files, requested changes); AC ↔ test; test counts; files to eyeball; open rows of `<KEY>-gap.md` and `<KEY>-ui-gap.md`; open external requests; the commit message from `templates/commit-msg.md`. Say that approving G2 lets phase 6 commit (and push per `pushMode`) to `state.branch` with no further approval; the user is asked again only for a guard bypass or a `FAIL` line of `check-ship`.
+   3. Present G2: the step-1 decisions; verification gaps and skip reasons; review mode and summary; scope (shared files, requested changes); AC ↔ test; test counts; files to eyeball; open rows of `<KEY>-gap.md` and `<KEY>-ui-gap.md`; open external requests; the commit message from `templates/commit-msg.md`. Say that approving G2 lets phase 6 commit (and push per `pushMode`) to `state.branch` with no further approval; the user is asked again only for a guard bypass or a `FAIL` line of `check-ship`.
    4. Work added at G2 → record `userRequested` and the affected ACs, tests and files in the spec and plan. Reopen the affected slices as `todo`, or add a slice, and set `currentSlice` to the first ready one. For a scope change needing G1 approval, resolve it with the user before editing shared code. Run `<dt> transition-state --key <KEY> --to code --next "implement G2 changes and reverify" --reason "user added work at G2"`. Resume phase 3. Run affected slice checks, test-real when enabled, phase 4 with refreshed evidence and phase 5 from step 1 against the updated diff. Present a fresh G2 only after updating the report. A request for clarification alone leaves G2 open.
    5. On approval: `<dt> transition-state --key <KEY> --to ship --gate g2 --next "phase 6: source check, then commit" --reason "G2 approved"`.
 

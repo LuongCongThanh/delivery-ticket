@@ -97,7 +97,7 @@ g2 -> blocked: transition g2 -> blocked is not allowed
 ship -> spec: transition ship -> spec is not allowed
 ship -> plan: transition ship -> plan is not allowed
 ship -> g1: transition ship -> g1 is not allowed
-ship -> code: transition ship -> code is not allowed
+ship -> code: ok
 ship -> test-real: transition ship -> test-real is not allowed; test-real needs the real-api capability
 ship -> verify: transition ship -> verify is not allowed
 ship -> review: transition ship -> review is not allowed

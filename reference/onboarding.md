@@ -12,6 +12,7 @@ Goal: fit the flow to the project by reusing what it already has, creating only 
    - **Hooks:** for each guard in `hook-templates/` (ADR 0003), the project's existing hook that overlaps it, compared side by side (what each blocks, how it is configured, which is stricter or clearer), with a recommendation: keep the project's / use the skill's / merge. No overlap → install the skill's.
    - **Docs:** the project's standards, test docs, naming and E2E conventions, glossary, ADR folder, retro folder, PR template → their paths go to config `docs` / `paths`.
    - **Agents:** `agents` defaults to the agents found on the machine.
+   - **Audit** `audit.findings` and `audit.projectSkills` from the scan. Inspect each cited line for context, including scoped exceptions. Compare all hosts’ test commands, package manager lockfiles, Git permissions and hooks. Identify conflicting or repeated rules and missing verification commands. Show severity, source locations, impact and proposed owner of each shared rule. Match repeated tasks to existing skills or capabilities before proposing additions. Use [verification rules](verification.md) to propose path checks only for relevant changes.
 4. **Ask** the user to approve the table (grouped: commands and scripts; capabilities; hooks; docs and paths; agents; files to create). Nothing is written before the answer.
 5. **Write**, per the answer:
    - `delivery.config.json` (schema `<skill>/config/delivery.config.schema.json`);

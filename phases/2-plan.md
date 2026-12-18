@@ -4,6 +4,8 @@ Goal: a plan the user can approve at G1 in one pass, written to `docs/tickets/<K
 
 **Lite mode:** no plan file. Fill spec section 6 with steps 1, 2 (test table and `test-design.json`, `check-test-design` green), 4 and 5, write the evidence map of step 6, set one slice `S1` with every `local` / `display` AC (none to code → no slice, `phases/1-bug.md` step 4), then run G1.
 
+Before selecting tests consult [verification by change](../reference/verification.md). Include applicable checks and missing project commands in the plan for G1.
+
 ## Steps
 
 1. **Per AC to code:** every file the code will touch, by name (`check-scope` reads plan sections 0–1), placed per the project's structure rules (config `docs.standards`). Types, data access, state, UI, user-facing strings (capability `i18n`: the keys for every locale), loading / error / empty states. Smallest change that satisfies the AC; copy patterns from the same feature.

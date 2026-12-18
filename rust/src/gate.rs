@@ -1,9 +1,8 @@
 use crate::{
     config, docs, scope,
     shell::{self, quote},
-    ship,
     state::items,
-    Args, Output, Value,
+    verification, Args, Output, Value,
 };
 use regex::Regex;
 use std::{
@@ -74,6 +73,35 @@ enum Step {
     Skip(&'static str, String),
     Fail(&'static str, String),
     Scope,
+    Missing(String, String),
+}
+impl Step {
+    fn name(&self) -> &str {
+        match self {
+            Self::Scope => "scope",
+            Self::Trace(_) => "ac-trace",
+            Self::Run(n, _) | Self::Missing(n, _) => n,
+            Self::Skip(n, _) | Self::Fail(n, _) => n,
+        }
+    }
+}
+pub fn plan(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
+    let mut opts = Args::default();
+    opts.options.insert("label".into(), vec!["verify".into()]);
+    opts.options.insert("trace".into(), vec!["true".into()]);
+    opts.options
+        .insert("specs".into(), vec![a.get("specs").into()]);
+    let mut lines = vec![];
+    for step in steps(cfg, s, key, &opts)? {
+        lines.push(match &step {
+            Step::Skip("tests", why) => format!("N/A tests — {why}"),
+            Step::Skip(n, why) => format!("SKIP {n} — {why}"),
+            Step::Missing(n, why) => format!("NOT_RUN {n} — {why}"),
+            Step::Fail(n, why) => format!("FAIL {n} — {why}"),
+            _ => format!("RUN {}", step.name()),
+        })
+    }
+    Ok((0, lines.join("\n")))
 }
 /// The option that leaves out the tests the user accepted red, or nothing. `name`: the command that holds it.
 /// `{pattern}` is a regular expression of the ids (Jest, Vitest, Go, Playwright), `{patternOr}` the ids joined with
@@ -180,15 +208,12 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
         return Err("Invalid ticket key for project commands".into());
     }
     let mut files = if a.get("files").is_empty() {
-        let mut files = scope::changed("")?;
-        files.extend(ship::committed(cfg, s, key));
-        files.sort();
-        files.dedup();
-        files
+        verification::files(cfg, s, key)?
     } else {
         split(a.get("files"))
     };
     let dirs = scope::directories(cfg, key);
+    let changed = files.clone();
     let specs = split(a.get("specs"));
     shell::check_names(files.iter().chain(&specs))?;
     let unknown = unknown_tests(cfg, &files)?;
@@ -272,8 +297,20 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
         add(&mut result, "tests", fill(&with_exclude(related, &suffix))?)
     } else {
         let selected = tests(cfg, &files)?;
+        let source =
+            Regex::new(r"(?i)\.(jsx?|tsx?|go|rs|py|java|kt|swift|cs|rb|php|cpp|vue|svelte)$")
+                .unwrap();
         if selected.is_empty() {
-            if unknown.is_empty() {
+            if wide
+                && specs.is_empty()
+                && changed.iter().any(|f| source.is_match(f))
+                && unknown.is_empty()
+            {
+                result.push(Step::Missing(
+                    "tests".into(),
+                    "no tests selected for changed source files".into(),
+                ))
+            } else if unknown.is_empty() {
                 result.push(Step::Skip(
                     "tests",
                     "no test selected for these files".into(),
@@ -286,7 +323,10 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
                 .cloned()
                 .collect();
             result.push(if named.is_empty() {
-                Step::Skip("tests", "commands.testFiles is not configured".into())
+                Step::Missing(
+                    "tests".into(),
+                    "commands.testFiles is not configured".into(),
+                )
             } else {
                 Step::Fail(
                     "tests",
@@ -306,8 +346,8 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     }
     // why: capability `e2e` is about browser evidence; an API suite has specs to run without it.
     if !specs.is_empty() && cmd("e2eSpecs").is_empty() {
-        result.push(Step::Skip(
-            "e2e",
+        result.push(Step::Missing(
+            "e2e".into(),
             "commands.e2eSpecs is not configured".into(),
         ))
     } else if !specs.is_empty() {
@@ -367,11 +407,16 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
             && (script["phase"] == "always"
                 || script["phase"] == if wide { "verify" } else { "code" })
         {
-            add(
-                &mut result,
-                &format!("script:{}", script["name"].as_str().unwrap_or("")),
-                fill(script["command"].as_str().unwrap_or(""))?,
-            );
+            let name = format!("script:{}", script["name"].as_str().unwrap_or(""));
+            let command = script["command"].as_str().unwrap_or("");
+            if script["destructive"] == true || command.trim().is_empty() {
+                result.push(Step::Missing(
+                    name,
+                    "requires a safe configured command".into(),
+                ));
+            } else {
+                add(&mut result, &name, fill(command)?);
+            }
         }
     }
     result.push(Step::Scope);
@@ -379,10 +424,38 @@ fn steps(cfg: &Value, s: &Value, key: &str, a: &Args) -> Result<Vec<Step>, Strin
     if no_real || !a.get("trace").is_empty() {
         result.push(Step::Trace(no_real));
     }
+    if wide {
+        let mut needed = BTreeSet::new();
+        for rule in items(&cfg["gate"]["verification"]) {
+            let pattern = Regex::new(
+                rule["pattern"]
+                    .as_str()
+                    .ok_or("Missing verification pattern")?,
+            )
+            .map_err(|e| format!("gate.verification: {e}"))?;
+            if changed.iter().any(|f| pattern.is_match(f)) {
+                needed.insert(rule["check"].as_str().ok_or("Missing verification check")?);
+            }
+        }
+        for name in needed {
+            if let Some(i) = result
+                .iter()
+                .position(|step| step.name() == name && matches!(step, Step::Skip(..)))
+            {
+                result.remove(i);
+            }
+            if !result.iter().any(|step| step.name() == name) {
+                result.push(Step::Missing(
+                    name.into(),
+                    "required by gate.verification".into(),
+                ));
+            }
+        }
+    }
     Ok(result)
 }
 
-fn execute(command: &str, timeout: Duration) -> Result<(bool, String), String> {
+fn execute(command: &str, timeout: Duration) -> Result<(bool, String, Option<i32>), String> {
     let run = shell::capture(command, timeout, &[]).map_err(|e| e.to_string())?;
     let note = if run.timed_out {
         "\nCommand timed out"
@@ -392,6 +465,7 @@ fn execute(command: &str, timeout: Duration) -> Result<(bool, String), String> {
     Ok((
         run.ok,
         format!("$ {command}\n{}{}{note}", run.stdout, run.stderr),
+        run.exit_code,
     ))
 }
 fn excerpt(log: &str) -> Vec<String> {
@@ -433,12 +507,30 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
     let mut details = vec![];
     let mut bad = false;
     let safe = Regex::new("[^a-zA-Z0-9-]+").unwrap();
+    let full = label == "verify" && a.get("files").is_empty();
+    let mut checks = vec![];
+    let fingerprint = if full {
+        let digest = verification::fingerprint(cfg, &verification::files(cfg, s, key)?)?;
+        fs::create_dir_all(verification::path(cfg, key).parent().unwrap())
+            .map_err(|e| e.to_string())?;
+        verification::save(
+            cfg,
+            key,
+            &serde_json::json!({"fingerprint":digest,"checks":[]}),
+        )?;
+        digest
+    } else {
+        String::new()
+    };
     for step in steps(cfg, s, key, a)? {
+        let mut exit_code = None;
+        let started = Instant::now();
         let (name, status, seconds, note, log, errors) = match step {
             Step::Trace(no_real) => {
                 let start = Instant::now();
                 let (code, output) =
                     crate::trace::run(cfg, s, key, "", no_real).unwrap_or_else(|e| (2, e));
+                exit_code = Some(i32::from(code));
                 let log = format!(
                     "$ dt check-ac-trace --key {key}{}\n{output}\n",
                     if no_real { " --no-real" } else { "" }
@@ -454,6 +546,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
                     if code == 0 { vec![] } else { excerpt(&log) },
                 )
             }
+            Step::Missing(name, why) => (name, "NOT_RUN", None, why, None, vec![]),
             Step::Skip(name, why) => (name.to_owned(), "SKIP", None, why, None, vec![]),
             Step::Fail(name, why) => (name.to_owned(), "RED", None, why, None, vec![]),
             Step::Scope => {
@@ -476,7 +569,8 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
             }
             Step::Run(name, cmd) => {
                 let start = Instant::now();
-                let (ok, log) = execute(&cmd, timeout)?;
+                let (ok, log, code) = execute(&cmd, timeout)?;
+                exit_code = code;
                 let f = raw.join(format!("{}.log", safe.replace_all(&name, "_")));
                 fs::write(&f, &log).map_err(|e| e.to_string())?;
                 (
@@ -488,6 +582,25 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
                     if ok { vec![] } else { excerpt(&log) },
                 )
             }
+        };
+        let outcome = match status {
+            "GREEN" => "PASS",
+            "RED" => "FAIL",
+            "SKIP" if name == "tests" => "N/A",
+            "SKIP" => "NOT_RUN",
+            _ => status,
+        };
+        if full {
+            checks.push(serde_json::json!({
+                "name":name,"status":outcome,"required":status!="SKIP",
+                "exitCode":exit_code,"durationMs":started.elapsed().as_millis(),
+                "reason":note,"evidence":"logs/gate/verify/summary.md"
+            }));
+        }
+        let status = if full && outcome == "N/A" {
+            "N/A"
+        } else {
+            status
         };
         let value = log
             .as_ref()
@@ -505,7 +618,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
             format!(" — {note}")
         };
         out.push(format!("{status:<5} {name}{time}{suffix}"));
-        if status == "RED" {
+        if matches!(status, "RED" | "NOT_RUN") {
             bad = true;
             if !errors.is_empty() {
                 details.push(format!("### {name}\n\n```text\n{}\n```", errors.join("\n")))
@@ -526,6 +639,13 @@ pub fn run(cfg: &Value, s: &Value, key: &str, a: &Args) -> Output {
     );
     fs::create_dir_all(Path::new(&summary).parent().unwrap()).map_err(|e| e.to_string())?;
     fs::write(&summary, rows.join("\n")).map_err(|e| e.to_string())?;
+    if full {
+        verification::save(
+            cfg,
+            key,
+            &serde_json::json!({"fingerprint":fingerprint,"checks":checks}),
+        )?;
+    }
     out.extend([format!("summary: {summary}"), verdict.into()]);
     Ok((bad.into(), out.join("\n")))
 }

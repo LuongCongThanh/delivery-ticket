@@ -1029,3 +1029,18 @@ fn resolve_uses_only_the_requested_locked_companion() {
         assert_eq!(lock["skills"][name]["sha256"].as_str().unwrap().len(), 64);
     }
 }
+
+#[test]
+fn delivery_metrics_count_rework_without_guessing_cost() {
+    let p = ticket(
+        json!({"transitions":[{"from":"review","to":"g2","at":"2026-01-01T00:00:00Z"},{"from":"g2","to":"code","at":"2026-01-01T00:01:00Z"}]}),
+    );
+    for cmd in [&["metrics", "--key", "PROJ-1"], &["metrics", "--last", "1"]] {
+        let r = p.dt(cmd);
+        r.code(0);
+        let data: Value = serde_json::from_str(&r.stdout).unwrap();
+        assert_eq!(data[0]["reopenedGates"], 1);
+        assert_eq!(data[0]["phaseSeconds"]["g2"], 60);
+        assert!(data[0]["tokens"].is_null());
+    }
+}

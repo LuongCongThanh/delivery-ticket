@@ -5,6 +5,7 @@ Run when phase 7 finds the retro queue at or over config `retro.every` (default 
 ## Steps
 
 1. **Read** `.delivery/retro-queue.md` (config `paths.retroQueue`) and, for a note that needs detail, that ticket's report and `.delivery/<key>/logs/`.
+   Read `<dt> metrics --last <retro.every>` alongside the queue. Compare similar tickets by mode and scope. Separate time spent waiting for approvals from active work where evidence permits.
 2. **Group** the notes into repeated problems (same cause on two or more tickets first, then single costly ones). Read the `retro` companion's `SKILL.md` (it is user-invoked only, so read it rather than invoke it) and apply its categories and its *Implementation vs Review* rule to the queue, not to one session: a mechanical violation gets a check, a judgement call gets a standards line, and instruction files carry pointers only. For each problem, give the first category that fits:
    - **Automated check:** a machine could catch it → a regression test, a project script, a lint rule or a guard. An existing check that sat unwired or broken is the finding.
    - **Coding standard:** review caught it late or missed it → a line in the project's standards file (config `docs.standards`).
@@ -24,3 +25,7 @@ Run when phase 7 finds the retro queue at or over config `retro.every` (default 
 - Every repeated problem has a category, a home and a verdict (picked / rejected with reason).
 - Picked project changes are green; picked skill changes are committed with a CHANGELOG entry.
 - The retro report and its index line exist; the queue is empty.
+
+## Regression cases
+
+For each approved workflow fix, capture a minimal failing example in the owning repository. CLI defects get an integration test. For a judgment or delegation error, add an anonymized setup, prompt and observable outcome to [the evaluation scenarios](../evals/README.md). Reproduce the original failure, rerun the same case after the change and record host, tools and evidence. Report untested hosts explicitly. Retain a rule only when it fixes the observed behavior without losing a required check.

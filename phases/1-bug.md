@@ -5,7 +5,7 @@ Entered from `phases/1-spec.md` step 1 when the ticket is a bug (`state.type = "
 ## Steps
 
 1. **Bug facts** (in the phase 1 sub-agent's digest): steps to reproduce, actual result, expected result, environment, role / account, attachments by name, and the **origin tickets** (every ticket the bug links, with key, type, status and linked spec version). Images stay unopened unless the steps cannot be read without them.
-2. **Code map.** One explorer sub-agent, as `phases/1-spec.md` step 4: the files on the reported path. Then `git log --format="%h %ad %s" --date=short -- <those files> | head -20`: every ticket key in it joins the origin tickets.
+2. **Code map.** Map locally or use an explorer, as `phases/1-spec.md` step 4: the files on the reported path. Then `git log --format="%h %ad %s" --date=short -- <those files> | head -20`: every ticket key in it joins the origin tickets.
 3. **Trace to origin.** Judge each reported line against what was promised and shipped before anyone diagnoses it. `<env>` = the remote branch of the environment the bug was reported on (config `git.environments`, e.g. `origin/main` for production). Per origin ticket, read only what bears on the reported path:
    - its AC as the source states it **now**, and as it stood when it shipped (its snapshot under `.delivery/<origin>/sources/`, or the version in its spec header);
    - its `docs/tickets/<origin>/<origin>-spec.md` section 2 row and section 5 decisions, and its report's open items;
@@ -27,7 +27,7 @@ Entered from `phases/1-spec.md` step 1 when the ticket is a bug (`state.type = "
 4. **Gaps.** Every line not `bug`, `fixed, not deployed` or `fixed on base` is a gap: apply `phases/1-spec.md` steps 7–8 and its *Default answers*, and ask the rest now, before diagnosis, so it covers only real bugs. *Not a bug* → that AC's owner column says `not a bug (PO)`, behaviour and tests unchanged. *Is a bug* → verdict `bug`. Every answer is a section 5 row. Every AC still gets a test-table row (`—` in each column for `not a bug` and `fixed on base`); a `fixed on base` line's owner column says ``fixed on base (`<sha>`)``, so no check asks it for a test.
 
    No `bug` line left → skip steps 5–7: the plan holds the regression test of each `fixed, not deployed` line. No such test → no code: plan no slice; once G1 is approved, `<dt> transition-state --to g2 --gate g1 --next "present short G2" --reason "bug needs no code"` (allowed only for a bug with no slices), then a short G2 (verdict table, report, commit message) before phase 6, whose commit holds the docs only.
-5. **Diagnose** the `bug` lines in one sub-agent (its return adds the red command, the ranked hypotheses and the root cause). Run the `diagnosing-bugs` companion skill, its phases up to instrumenting; the fix phases run in phase 3. Loops, cheapest first:
+5. **Diagnose** the `bug` lines locally or with one implementer (the return adds the red command, the ranked hypotheses and the root cause). Run the `diagnosing-bugs` companion skill, its phases up to instrumenting; the fix phases run in phase 3. Loops, cheapest first:
    - a unit test at the seam the code map points to, with the reported data as a fixture;
    - an E2E test with the reported response as a mocked route (capability `e2e`);
    - a direct call to the shared environment's API to decide local vs external (capability `real-api`);

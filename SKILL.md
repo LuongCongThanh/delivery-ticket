@@ -2,7 +2,7 @@
 name: delivering-tickets
 description: Deliver or resume a Jira ticket, GitHub issue or markdown ticket through push. Use for requests to work on a ticket key, URL or file ("làm ticket PROJ-260", "làm tiếp #45", "deliver docs/tickets/login.md"), resume a delivery phase, onboard a project for ticket delivery or update delivering-tickets.
 argument-hint: <ticket-url-or-key-or-file> [spec|plan|code|test-real|verify|review|ship|done] [--lite|--full] [--onboard] | --update
-version: 0.3.0
+version: 0.4.0
 ---
 
 # delivering-tickets
@@ -86,19 +86,17 @@ A gate is answered when every open point has an answer; store it before moving o
 
 ## Sub-agents
 
-The main session orchestrates. Use the runtime delegation rule for the work below.
+The main session owns gates, respec, ticket documents, ship and done. Delegate for independent judgment, restricted tools, noisy intermediate output or parallel work on independent inputs. Keep small, sequential tasks local. Phase 5 always runs both review axes.
 
-| Where | Sub-agent | Lite |
-| --- | --- | --- |
-| Phase 1: reading raw sources; code map | one each | same |
-| Phase 1-bug: code map; diagnosis | one each | same |
-| Phase 3, each slice | one per slice | main session |
-| test-real + verify | one for both | main session |
-| Phase 5: `code-review` axes | execution modes in phase 5 | same |
-| Phase 5: fix loop | continue the same worker across rounds when available | same |
+| Work | Worker when useful |
+| --- | --- |
+| Raw sources, linked documents | Researcher |
+| Code map | Read-only explorer |
+| Diagnosis, implementation and verified fixes | One implementer per active slice or fix batch |
+| test-real and verify | One verifier for both |
+| Review | Phase 5 reviewers |
 
-Gates, respec, docs, ship and done stay in the main session; done's retro note draws on what went wrong in this session.
+Before delegation apply [role permissions](reference/sub-agent.md). Main-session execution follows the same scope and evidence requirements.
 
-- A sub-agent ends at "write state, return" (`reference/sub-agent.md`); whatever a phase file says after that point, the main session does.
 - **Handoff**: persist the next action, partial decisions and slice handoff before changing workers or sessions.
-- **Prompt = addresses**: the `DT` line, key, slice or phase, mode, and the paths to read (`reference/sub-agent.md` first, then `reference/rules.md`, the phase file, the overlay, `DOCS` and gotchas lines `start-run` prints for the phase, `state.json`, the slice's plan and spec rows).
+- **Prompt = addresses**: the `DT` line, key, slice or phase, mode, and the paths to read (assigned role in `reference/sub-agent.md` first, then `reference/rules.md`, the phase file, the overlay, `DOCS` and gotchas lines `start-run` prints for the phase, `state.json`, the slice's plan and spec rows).

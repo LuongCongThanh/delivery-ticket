@@ -73,6 +73,7 @@ pub fn inherit(command: &str) -> Result<i32, String> {
 }
 
 pub struct Captured {
+    pub exit_code: Option<i32>,
     pub ok: bool,
     pub timed_out: bool,
     pub stdout: String,
@@ -104,6 +105,7 @@ pub fn capture(
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     };
     Ok(Captured {
+        exit_code: status.and_then(|s| s.code()),
         ok: status.is_some_and(|s| s.success()),
         timed_out: status.is_none(),
         stdout: read(&mut stdout)?,

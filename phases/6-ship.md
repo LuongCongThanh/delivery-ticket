@@ -13,7 +13,7 @@ Config `git.flow: "pr"` → after the push, open or update a pull request into `
 
 A guard bypass is a command the user runs, never the agent.
 
-0. **Source check** (SKILL.md → *Source check*). A change since G2 → respec.
+0. For tickets with slices, run `<dt> check-verification --key <KEY>` before committing. A stale or incomplete result before commit → `<dt> transition-state --key <KEY> --to code --next "reverify changed inputs" --reason "verification invalidated before commit"`. Reopen affected slices and run through fresh G2. **Source check** (SKILL.md → *Source check*). A change since G2 → respec.
 1. **State and branch.** `<dt> check-state --key <KEY> --expect-phase ship` is green and `git branch --show-current` is `state.branch`; otherwise stop and fix the state or ask about the branch.
 2. **Finalise the report** before staging (later changes reach it only by amending in phase 7): summary, per-AC results, evidence, open external requests, shared-environment data left behind (`state.devRecords`). The sha lives in `state.commits`, not the report. Then:
 

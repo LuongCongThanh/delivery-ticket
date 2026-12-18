@@ -23,6 +23,24 @@ fn documents() -> Vec<(String, String)> {
     }
     let mut out = vec![];
     walk(&skill(), &mut out);
+    // Editors may generate ignored hooks beside the workflow files. Check
+    // tracked and new deliverables, retaining the filesystem fallback for archives.
+    if skill().join(".git").exists() {
+        let files = Command::new("git")
+            .current_dir(skill())
+            .args([
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ])
+            .output()
+            .unwrap();
+        assert!(files.status.success());
+        let paths: std::collections::HashSet<_> = files.stdout.split(|b| *b == 0).collect();
+        out.retain(|(name, _)| paths.contains(name.as_bytes()));
+    }
     out
 }
 fn help(args: &[&str]) -> String {

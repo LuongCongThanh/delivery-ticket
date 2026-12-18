@@ -2,6 +2,14 @@
 
 Skill đưa một ticket (Jira, GitHub issue hoặc file markdown) đi hết vòng: spec → plan → code → verify → review → ship → done. Chạy được với Claude Code, Codex và GitHub Copilot. Thuật ngữ: [GLOSSARY.md](GLOSSARY.md). Cách skill vận hành: [SKILL.md](SKILL.md).
 
+## Kiểm chứng từ 0.4.0
+
+- `dt onboard --scan` liệt kê skill trong project và cảnh báo khi các file hướng dẫn dùng lệnh test khác nhau hoặc có nhiều lockfile. Xác minh ngữ cảnh trước khi sửa.
+- `dt verification-plan --key PROJ-260` xem trước các bước. Xem [quy tắc theo đường dẫn](reference/verification.md) để khai báo `gate.verification` cho từng project.
+- `dt slice-gate --key PROJ-260 --label verify --trace` ghi `verification.json` bên cạnh state. Truyền thêm `--specs` khi ticket có E2E. Thiếu lệnh cho kiểm tra bắt buộc sẽ làm gate đỏ.
+- `dt check-verification --key PROJ-260` kiểm tra kết quả và thay đổi kể từ lần verify. Ticket cũ có slice cần chạy lại verify nếu chưa có bản ghi. Sau khi sửa code, cập nhật evidence và review lại trước G2.
+- `dt metrics --last 10` đọc 10 ticket theo thời gian sửa state gần nhất. [Cách tính](reference/state.md#delivery-metrics) giải thích dữ liệu thiếu và thời gian chờ.
+
 ## Làm việc giữa các agent từ 0.3.0
 
 Dùng cùng thư mục làm việc, branch và mã ticket. Khi chuyển agent, chờ phiên trước lưu tiến độ và ngừng ghi. Phiên mới đọc `HANDOFF`, kiểm tra các quyết định và tiếp tục từ `next`. Nếu không xác định được agent, chạy lại `dt start-run --key PROJ-260 --agent codex` với tên phù hợp (`claude`, `codex` hoặc `copilot`). Xem [quy tắc thực thi](reference/runtime.md).

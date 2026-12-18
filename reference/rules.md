@@ -49,6 +49,7 @@ Invoking this skill is the request to run tests, in phases 3–5, and only for t
 - E2E (`commands.e2eSpecs`): the ticket's changed specs; real-API tests (capability `real-api`): the TCs of its ACs.
 - A red test outside the ticket's ACs: prove it on HEAD and ask the user (`phases/3-code.md` → *Inside a slice*). Accepted → `state.acceptedRedTests`, one report line, then move on.
 - Never weaken or delete an assertion to make a test pass. Source wrong → fix the source; test outdated → update it and say why in the report.
+- A process you start for a check (dev server, preview, mock server) is stopped by its PID right after the check; confirm its port is free before the next start. A tool's own stop may leave the child running, and some dev servers allow one per project.
 - Never add a focused or skipped test (`.only`, `.skip`, `xit`, the patterns in config `guards.forbiddenTestPatterns`).
 
 ## Blockers

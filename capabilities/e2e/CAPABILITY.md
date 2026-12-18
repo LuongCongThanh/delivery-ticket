@@ -34,6 +34,7 @@ On when the project has Playwright or Cypress set up and the user approves. Off 
 - **Stable waits.** Wait for the element or the response the AC is about; never a fixed sleep, never "network idle" on an app that streams.
 - **No focused or skipped tests** are committed (`guards.forbiddenTestPatterns`, git hook).
 - **Happy case ends on the AC's screen:** run side branches (cancel, reset, error) first, so the last state is what the AC describes.
+- **Timeouts under load are not code defects yet.** Red only on timeouts while other heavy work runs on the machine → check the load, then rerun the red spec with one worker before changing code.
 - Project helpers and gotchas found at onboarding (`docs/delivery/onboarding.md`) come first; a new pitfall goes to `docs/delivery/gotchas/`.
 
 ## Evidence marks (Playwright)

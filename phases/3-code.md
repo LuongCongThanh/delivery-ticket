@@ -10,6 +10,8 @@ Use the `tdd` companion skill: tests first, then code, in thin steps. The seams 
 
 ## One slice per pass
 
+Two slices run at once only when neither slice's files select the other's tests (capability `related-tests`, or the project's naming rule): otherwise one slice's red TDD test turns the other's gate red.
+
 Work only on `state.currentSlice` (unset → the first slice not `done` whose `dependsOn` are all `done`). The main session sets the slice `status: "code"` and `startedAt` before it hands the slice off, so a cleared context right after still shows `SLICE OPEN`.
 
 When the slice check is green: write its `handoff` (≤ 5 lines: exports, decisions, notes for later slices), set `status: "done"`, update `next`. A slice sub-agent returns here.

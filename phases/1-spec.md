@@ -8,7 +8,7 @@ Run steps 1–2 together, delegating large inputs to a researcher (SKILL.md → 
 
 0. **Branch and work tree** (new ticket, main session, before reading sources):
    1. Ask which branch is the integration branch (recommend the current one). A new branch → ask its base in the same question (recommend the config's `git.baseBranch`).
-   2. `git status --porcelain` must be empty: the checks treat every uncommitted file as this ticket's. Files of other work → ask the user (commit / stash / keep); keep → their paths go to `state.acceptedPreexisting`.
+   2. `git status --porcelain` must be empty: the checks treat every uncommitted file as this ticket's. Files of other work → ask the user (commit / stash / keep), recommending commit or stash: whole-tree checks (project scripts, capability checks) still read a kept file and can turn the ticket's gate red. Keep → their paths go to `state.acceptedPreexisting`.
    3. A branch other than the current one → switch to it now (`git switch <branch>`, or `git switch -c <branch> <base>`).
    4. `<dt> check-ship --key <KEY> --branch-only`: FAIL (the name breaks `git.branchPattern`) → the rename it prints is a G1 question.
 

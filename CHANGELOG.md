@@ -10,7 +10,7 @@ All changes to this skill. Versions follow semver; the `version` in `SKILL.md` f
 - Two slices run at once only when neither selects the other's tests.
 - Review rounds write their notes within the plan and report size caps.
 - A process started for a check is stopped by its PID and its port confirmed free.
-- Real-API tests that change and restore a record save the original values first and restore in `finally`.
+- Real-API tests that change and restore a record save original non-sensitive values first, restore in `finally`, and reconcile pending restores on the next test-real run.
 - E2E red only on timeouts under machine load is rerun with one worker before code changes.
 
 ## 0.4.0 (2026-12-18)

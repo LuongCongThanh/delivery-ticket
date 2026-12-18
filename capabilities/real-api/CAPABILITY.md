@@ -43,7 +43,7 @@ On when the project has a shared environment the user may test against, with acc
 
 - A write not in `state.approvedMutations` is never made, whatever runs it (script, spec, UI). A new write found during test-real → ask the user; on approval add its label with `<dt> set-state --push approvedMutations=…`.
 - Other people use the same environment: re-check a record with `<dt> api get` right before a write that depends on it.
-- A test or script that changes a record and puts it back saves the original values to a file under `.delivery/<key>/logs/` before its first write, catches every pending wait, and runs its restore in a `finally` step: a crash in between must still restore.
+- A test or script that changes a record and puts it back saves the original non-sensitive, restorable fields to a file under `.delivery/<key>/logs/` before its first write. It runs restoration in a `finally` step for handled exits and checks pending restore files at the start of the next test-real run after an interrupted process. Never save secrets, tokens, credentials or storage state; if a pending restore cannot be performed safely, stop writes and ask the user.
 - Use distinctive values (odd decimals, a ticket suffix in free-text fields where validation allows) so seeded records are found again and never match someone else's.
 - One page navigation per test where the app keeps its session in memory; check the rest through the API.
 - Tokens, cookies and storage-state files are never committed, printed or copied into the state, logs or evidence (`check-staged` blocks them).

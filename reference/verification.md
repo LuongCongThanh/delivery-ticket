@@ -14,7 +14,7 @@ Use at onboarding, when planning tests, and at verify. Match the changed paths a
 
 ## Path rules
 
-Each matching Rust regex on a repository-relative path requires the named gate step at final, verify, review rounds and retro. Rules include deleted paths. Use `tests`, `e2e`, `lint`, `typecheck`, `cap:<name>` or `script:<name>`. A rule checks for an existing step. Configure its safe command separately using the project's commands, enabled capability or required project script. Required project scripts run at their configured phase even outside matching paths. Keep destructive scripts reference-only.
+Each matching Rust regex on a repository-relative path requires the named gate step at final, verify, review rounds and retro. Rules include deleted paths. Use `tests`, `e2e`, `lint`, `typecheck`, `cap:<name>` or `script:<name>`. A rule checks for an existing step. Configure its safe command separately using the project's commands, enabled capability or project script. Required project scripts run at their configured phase even outside matching paths. A matching `script:<name>` rule also runs an optional project script (`required: false`), so a script needed only for some paths runs only when they change. Keep destructive scripts reference-only: a rule naming one stays `NOT_RUN`.
 
 ```json
 {

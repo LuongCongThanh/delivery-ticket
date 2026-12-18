@@ -1624,6 +1624,40 @@ fn verification_distinguishes_missing_required_checks_and_irrelevant_changes() {
 }
 
 #[test]
+fn verification_rule_runs_optional_project_script_only_when_paths_match() {
+    let cfg = json!({
+        "commands":{"testFiles":"echo fine"},
+        "projectScripts":[
+            {"name":"tooling","command":"echo tooling-ran","phase":"verify","required":false},
+            {"name":"seed","command":"echo seeded","phase":"reference","destructive":true}
+        ],
+        "gate":{"verification":[
+            {"pattern":"^scripts/","check":"script:tooling"},
+            {"pattern":"^db/","check":"script:seed"}
+        ]}
+    });
+    let p = project(cfg, &[]);
+    p.write("src/discount.js", "new");
+    p.dt(&args("verification-plan", &[]))
+        .code(0)
+        .lacks("script:tooling")
+        .lacks("script:seed");
+    p.write("scripts/build.js", "new");
+    p.dt(&args("verification-plan", &[]))
+        .code(0)
+        .has("RUN script:tooling")
+        .lacks("NOT_RUN script:tooling");
+    full_verify(&p)
+        .has("GREEN script:tooling")
+        .lacks("NOT_RUN script:tooling");
+    p.write("db/seed.sql", "new");
+    full_verify(&p)
+        .code(1)
+        .has("NOT_RUN script:seed")
+        .lacks("GATE GREEN");
+}
+
+#[test]
 fn verification_rejects_stale_ship_and_records_failed_command_exit() {
     let p = project(json!({"commands":{"testFiles":"exit 7"}}), &[]);
     p.write("src/discount.js", "changed");

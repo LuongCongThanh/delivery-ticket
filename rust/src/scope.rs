@@ -128,9 +128,12 @@ pub fn inspect(cfg: &Value, s: &Value, key: &str, since: &str) -> Result<Report,
     let test = test_pattern(cfg)?;
     let snapshot = Regex::new(r"(^|/)(__snapshots__|[^/]*-snapshots)/").unwrap();
     let adr = format!("{}/", config::string(cfg, "/paths/adr"));
+    let selected_glossary = s["glossaryContext"].as_str().unwrap_or("");
     let plumbing = [
         "delivery.config.json",
         config::string(cfg, "/glossaryPath"),
+        config::string(cfg, "/glossaryMapPath"),
+        selected_glossary,
         config::string(cfg, "/paths/retroQueue"),
     ];
     let source = &s["sources"]["ticket"];

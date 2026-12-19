@@ -2,6 +2,10 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.5.1 (2026-12-19)
+
+- Support project glossaries in multiple bounded contexts through `glossaryMapPath` and `state.glossaryContext`.
+
 ## 0.5.0 (2026-12-19)
 
 - Run an optional project script when a `gate.verification` rule matches.

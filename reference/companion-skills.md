@@ -17,7 +17,7 @@ Use only the companions needed for the current step. Resolve each as described i
 | `writing-for-agents` | retro | edits to skills, rules and agent instruction files |
 | `setup-matt-pocock-skills` | onboarding | once per repo, when the repo has never run it |
 
-The glossary those skills call `GLOSSARY.md` is the project's `glossaryPath`.
+The glossary those skills call `GLOSSARY.md` is `glossaryPath` for a single-context project. In a multi-context project, read `glossaryMapPath`, select the context, and use `state.glossaryContext`.
 
 ## Resolution failures
 
@@ -35,4 +35,4 @@ After an update, `<dt> install --companions` lists skills in the collection that
 
 ## Reviewed, not used
 
-In the collection when this skill was designed (2026-12-14), not part of the flow: `ask-matt`, `chief-of-staff`, `claude-handoff`, `git-guardrails-claude-code`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `implement-spec`, `improve-codebase-architecture`, `loop-me`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`, `setup-ts-deep-modules`, `software-factory`, `teach`, `to-questionnaire`, `to-spec`, `to-tickets`, `triage`, `wait-what`, `wayfinder`, `wizard`, `writing-beats`, `writing-fragments`, `writing-shape`.
+In the collection when this skill was designed (2026-12-14), not part of the flow: `ask-matt`, `ea`, `claude-handoff`, `git-guardrails-claude-code`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `implement-spec`, `improve-codebase-architecture`, `loop-me`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-ts-deep-modules`, `software-factory`, `teach`, `to-questionnaire`, `to-spec`, `to-tickets`, `triage`, `wait-what`, `wayfinder`, `wizard`, `writing-beats`, `writing-fragments`, `writing-shape`.

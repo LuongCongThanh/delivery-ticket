@@ -106,7 +106,7 @@ On only when onboarding detects what they need and the user approves. A disabled
 
 | Path | Holds | Git |
 | --- | --- | --- |
-| `delivery.config.json` (repo root, with `$schema`) | commands (lint, typecheck, test, test-one-file, e2e, dev server), integration branch, branch / commit conventions, protected branches, `capabilities`, `projectScripts`, `agents`, `language: vi`, `retro.every: 7`, `evidence.media`, `glossaryPath`, `docs` (paths found at onboarding), paths | commit |
+| `delivery.config.json` (repo root, with `$schema`) | commands (lint, typecheck, test, test-one-file, e2e, dev server), integration branch, branch / commit conventions, protected branches, `capabilities`, `projectScripts`, `agents`, `language: vi`, `retro.every: 7`, `evidence.media`, `glossaryPath`, `glossaryMapPath`, `docs` (paths found at onboarding), paths | commit |
 | `.delivery/<key>/` | state, source snapshots, short check logs | **commit** (ADR 0005) |
 | `.delivery/retro-queue.md` | retro notes waiting for the next retro | commit |
 | `docs/tickets/<KEY>/` | spec, plan, report | commit |

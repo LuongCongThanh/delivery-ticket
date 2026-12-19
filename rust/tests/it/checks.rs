@@ -53,6 +53,23 @@ fn check_scope() {
 }
 
 #[test]
+fn check_scope_accepts_the_selected_glossary_context() {
+    let config = json!({
+        "glossaryMapPath": "GLOSSARY-MAP.md",
+        "glossaryPath": "GLOSSARY.md"
+    });
+    let p = project(config, &[]);
+    p.write("GLOSSARY-MAP.md", "billing -> src/billing/GLOSSARY.md");
+    p.write("src/billing/GLOSSARY.md", "Billing");
+    p.write(
+        STATE,
+        state(json!({"glossaryContext":"src/billing/GLOSSARY.md"})),
+    );
+
+    p.dt(&args("check-scope", &[])).code(0).has("plumbing 3");
+}
+
+#[test]
 fn check_scope_expects_changes_to_the_tickets_own_file() {
     let p = project(json!({}), &[]);
     p.write("docs/tasks/1-demo.md", "status: in-progress");

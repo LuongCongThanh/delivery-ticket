@@ -101,6 +101,7 @@
       }
     },
     "glossaryPath": { "type": "string" },
+    "glossaryMapPath": { "type": "string", "description": "GLOSSARY-MAP.md for projects with multiple bounded contexts." },
     "docs": {
       "type": "object",
       "description": "The project's own docs found at onboarding: instructions, standards, testing, e2e, domain, prTemplate, ticketFlow (how a ticket is closed in its own PR, phase 6) ...",

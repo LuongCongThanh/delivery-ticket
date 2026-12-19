@@ -6,6 +6,7 @@
 {
   "key": "PROJ-260", "url": "...", "title": "<ticket title>", "type": "story",
   "branch": "feat/PROJ-260-audit-dashboard", "phase": "code", "mode": "full",
+  "glossaryContext": "src/billing/GLOSSARY.md",
   "gates": { "g1": "2026-10-02", "g2": null },
   "bug": null,
   "slices": [
@@ -42,6 +43,7 @@
 
 - `type`: `story | bug`. `bug` (bug only): `{ "origins": [...], "redCommand", "rootCause": "<file:line — mechanism — probe>", "seam", "debugTags": [...] }`.
 - `branch`: the integration branch. `pushMode`: `one-commit | each`, set at G1; unset reads as `one-commit`.
+- `glossaryContext`: repository-relative path to the selected glossary in a multi-context project. Set only when `glossaryMapPath` is configured and the context is ambiguous; omit it for a single-context project.
 - `phase`: `spec | plan | g1 | code | test-real | verify | review | g2 | ship | done | respec | blocked`. `test-real` only with capability `real-api`.
 - During `phase: "spec"` the state may lack `branch`, `next` and `mode`; from `plan` onward all three are required.
 - `slices[]`: ids unique, every `dependsOn` exists, no cycles; `status` `todo → code → done`; `startedAt` written with `code`. `handoff` ≤ 5 lines, only what later slices reuse; a work log belongs nowhere.

@@ -83,7 +83,7 @@ fn write_blocks() {
 
 #[test]
 fn verify_is_green_only_when_everything_is_in_place() {
-    let config = json!({"agents":["claude"],"commands":{"test":"npm run unit","lintFiles":"{dt} related-tests {files}",
+    let config = json!({"agents":["claude"],"glossaryMapPath":"GLOSSARY-MAP.md","commands":{"test":"npm run unit","lintFiles":"{dt} related-tests {files}",
         "testFiles":"npm run unit -- {files}","testExclude":"-t \"^(?!.*({pattern}))\"","e2eExclude":"--grep-invert \"{pattern}\""},
         "capabilities":{"boundaries":{"enabled":true,"check":"{dt} check-boundaries"},"i18n":{"enabled":false,"check":"nope"}}});
     let p = Project::new(

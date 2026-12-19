@@ -28,9 +28,9 @@ Kết luận chính: **không thêm `perfect-docs` vào companion table**. Chỉ
 | Skill | Có giúp `delivery-ticket`? | Quyết định |
 | --- | --- | --- |
 | `perfect-docs` | Có, cho tài liệu công khai: quick start, guide/reference, cross-link, redirect và kiểm tra ví dụ. | Không thêm companion table. Chỉ dùng ad-hoc nếu repo có docs site. Không dùng cho skill, phase, reference hoặc instruction. |
-| `wayfinder` | Có, nhưng chỉ khi một ý tưởng quá lớn và chưa biết cách chia quyết định. Nó tạo map và decision tickets trên issue tracker. | Không thêm core. Có thể dùng trước `delivery-ticket` để biến ý tưởng lớn thành ticket/decision; sau đó mỗi ticket chạy flow hiện tại. |
+| `wayfinder` | Có, nhưng chỉ khi một ý tưởng quá lớn và chưa biết cách chia quyết định. Nó tạo map và decision tickets trên ticket tracker. | Không thêm core. Có thể dùng trước `delivery-ticket` để biến ý tưởng lớn thành ticket/decision; sau đó mỗi ticket chạy flow hiện tại. |
 | `wizard` | Có, cho setup, credential, migration hoặc cutover cần người dùng bấm dashboard/copy secret. | Không thêm core. Có thể dùng tùy chọn ở onboarding hoặc blocker khi cần một script hướng dẫn con người. |
-| `triage` | Có một phần, khi issue/PR bên ngoài chưa đủ điều kiện để delivery. | Không thêm core. Flow hiện tại đã hỏi gap và xác định bug; triage chỉ hữu ích trước khi ticket được chấp nhận. |
+| `triage` | Có một phần, khi ticket/PR bên ngoài chưa đủ điều kiện để delivery. | Không thêm core. Flow hiện tại đã hỏi gap và xác định bug; triage chỉ hữu ích trước khi ticket được chấp nhận. |
 | `software-factory` | Không trực tiếp. Nó thiết kế một hệ thống agent chạy ticket/PR/schedule tự động. | Không dùng. `delivery-ticket` là flow một ticket, không phải factory. |
 | `ea` | Không. EA giao việc cho subagent và ghi wiki; flow hiện tại đã có role, gate, state và resume. | Không dùng. Dùng EA sẽ tạo hai lớp orchestration và làm gate khó kiểm soát. |
 | `loop-me` | Không. Nó thiết kế workflow lặp trong đời sống hoặc workspace cá nhân. | Không dùng. |
@@ -77,7 +77,7 @@ Chỉ dùng trước flow khi:
 
 - Công việc quá lớn cho một ticket hoặc một session.
 - Đích đến chưa rõ.
-- Cần nhiều quyết định có blocker và issue tracker.
+- Cần nhiều quyết định có blocker và ticket tracker.
 
 Sau khi map ra quyết định/ticket, mỗi ticket mới chạy `delivery-ticket`. Không gọi `wayfinder` trong phase 1 hoặc phase 2 của một ticket đã rõ.
 

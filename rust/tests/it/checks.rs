@@ -61,10 +61,11 @@ fn check_scope_accepts_the_selected_glossary_context() {
     let p = project(config, &[]);
     p.write("GLOSSARY-MAP.md", "billing -> src/billing/GLOSSARY.md");
     p.write("src/billing/GLOSSARY.md", "Billing");
-    p.write(
-        STATE,
-        state(json!({"glossaryContext":"src/billing/GLOSSARY.md"})),
-    );
+    p.dt(&args(
+        "set-state",
+        &["--set", "glossaryContext=src/billing/GLOSSARY.md"],
+    ))
+    .code(0);
 
     p.dt(&args("check-scope", &[])).code(0).has("plumbing 3");
 }

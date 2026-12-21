@@ -4,7 +4,7 @@ Who runs it: SKILL.md → *Sub-agents* (keep small slices local and assign at mo
 
 **Read only:** `state.json` (`next`, the `handoff` of the slice's `dependsOn`), the slice row in plan section 0, its AC rows in plan sections 1–2 and spec sections 2 and 5, the project's standards and test docs (config `docs`), and the project gotchas the topic needs (`paths.gotchas`). Another slice's code: search its signature. The report and the whole spec / plan stay closed.
 
-Use the `tdd` companion skill: tests first, then code, in thin steps. The seams it asks you to confirm are the slice's rows of the plan test table, approved at G1: build on them as confirmed. A test at a seam outside the table → add the row and return it under *Needs user* (main session: ask the user).
+Use the `tdd` companion skill: tests first, then code, in thin steps. The seams it asks you to confirm are the slice's rows of the plan test table, approved at G1: build on them as confirmed. For an additional test of the same AC, update the plan and test design and rerun trace and design checks. Escalate scope changes under *Needs user*.
 
 **Bug ticket:** the slice is the fix phases of `diagnosing-bugs`. Turn the minimised repro into the regression test at `state.bug.seam`, see it red, fix the root cause, see it green, re-run `state.bug.redCommand` on the original scenario. Before the slice check, search for every tag in `state.bug.debugTags`: none may remain.
 
@@ -16,7 +16,7 @@ Work only on `state.currentSlice` (unset → the first slice not `done` whose `d
 
 When the slice check is green: write its `handoff` (≤ 5 lines: exports, decisions, notes for later slices), set `status: "done"`, update `next`. A slice sub-agent returns here.
 
-Then the main session asks the user any *Needs user* item, picks the next ready slice as `currentSlice`, prints the clear point and starts it. After the last slice it runs the `final` check.
+Then the main session evaluates *Needs user* items under SKILL.md → *Gates*, picks the next ready slice as `currentSlice`, prints the clear point and starts it. After the last slice it runs the `final` check.
 
 ## Inside a slice
 

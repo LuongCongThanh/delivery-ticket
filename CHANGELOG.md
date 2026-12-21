@@ -2,6 +2,13 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.6.0 (2026-12-21)
+
+- Record review, commit, push and PR endpoints independently of push timing. Restore the limit before resuming a ticket.
+- Track publication observations outside the working tree, check provider revisions and CI evidence, and reopen slices for repair. Preserve legacy done recovery.
+- Route zero-slice bugs through short G2, distinguish AC blockers from pending decisions and validate all delta work lists.
+- Check required CLI options in agent instructions and extend cross-host acceptance scenarios.
+
 ## 0.5.0 (2026-12-19)
 
 - Run an optional project script when a `gate.verification` rule matches.

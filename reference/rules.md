@@ -15,13 +15,13 @@
 - **Scope = the ACs + what the user asks.** Change code only where an AC or the ticket's API contract requires it. A mockup shows how an AC looks; a mockup element with no AC is a G1 question. Lines that render or trigger an AC's outcome are the ticket's, old or new, and so are lint / type errors on lines the ticket changes. Other pre-existing issues go to the report.
 - **The user can widen scope.** A change the user asks for is done: record it in `state.userRequested` and the report section *Requested changes*, test it like an AC change, and keep it through review.
 - **Plan = the file list.** A file the ticket needs but the plan does not name → add it to its AC's plan row first. `check-scope` flags changed files that are neither planned, user-requested nor ticket plumbing (tests of planned files, the ticket's own markdown file, ticket docs, `.delivery/<key>/`, `evidence/<KEY>/`, glossary, ADRs).
-- **Shared code** (the config's `sharedPaths`: code other features import) changes only with G1 approval, keeps the old behaviour as the default, and runs its consumers' tests.
+- **Shared code** (the config's `sharedPaths`: code other features import) follows the G1 scope criteria in SKILL.md, keeps the old behaviour as the default, and runs its consumers' tests.
 
 ## One home per kind of knowledge
 
 | Knowledge | Home |
 | --- | --- |
-| Ticket decisions | spec section 5 (`<dt> spec-decision`) |
+| Ticket decisions | spec section 5 (`spec-decision`) |
 | Long-lived decisions | ADR in the project's ADR folder, via `domain-modeling` |
 | Domain terms | the project glossary (`glossaryPath`, default `GLOSSARY.md`) |
 | How to build | plan (lite: spec section 6) |
@@ -60,7 +60,7 @@ An external dependency (backend defect, missing data, another team's work, an un
 
 Read only the current phase inputs. Keep long-lived changes to agent instructions or memory subject to the user’s approval.
 
-- State fields: `<dt> set-state --key <KEY> --set <path>=<value> --push <path>=<value>`, several in one call; it writes atomically and undoes a write that breaks `check-state`. Phases: `<dt> transition-state`. Decisions: `<dt> spec-decision`. Markdown docs: the agent's file-edit tool (inline shell strings lose backticks and backslashes).
+- State fields: `<dt> set-state --key <KEY> --set <path>=<value> --push <path>=<value>`, several in one call; it writes atomically and undoes a write that breaks `check-state`. Phases: `transition-state`. Decisions: `spec-decision`. Markdown docs: the agent's file-edit tool (inline shell strings lose backticks and backslashes).
 - Long output goes to a log file under `.delivery/<key>/logs/` and only its summary is printed; run commands as the phase files write them. Pass → summary line; fail → the failing block, then more of the log with a search or a ranged read.
 - Logs under `.delivery/<key>/` are committed: keep them short (summaries, failing blocks), never full raw output.
 - Keep tokens, secrets, `.env` values and full JSON payloads out of output, state and logs.

@@ -49,7 +49,7 @@ With `evidence.media: false` neither produces files worth keeping; the JSON resu
 ## Steps it adds
 
 - **Plan:** each AC that changes a flow or a screen gets TC ids (`TC-<SHORT>-NNN`) and its spec file in the test table; `evidence-map.json` maps each happy-case TC to its AC.
-- **Code:** a slice that holds a TC writes and runs that spec (`<dt> slice-gate --specs`).
+- **Code:** a slice that holds a TC writes and runs that spec (`<dt> slice-gate --key <KEY> --label <slice> --specs <paths>`).
 - **Verify:** one recording run with `evidenceCommand`, output to `.delivery/<key>/logs/e2e.json` (set `jsonOutputEnv` to that path), then `<dt> collect-evidence --key <KEY> --results .delivery/<key>/logs/e2e.json`.
 - **Review:** `<dt> test-titles --base <ref>` lists the titles the ticket added; a title that does not state the outcome is renamed.
 

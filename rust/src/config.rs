@@ -27,6 +27,21 @@ pub fn strings<'a>(cfg: &'a Value, at: &str) -> Vec<&'a str> {
         .filter_map(Value::as_str)
         .collect()
 }
+/// A configured folder as a `/`-terminated, forward-slash prefix; empty stays empty.
+pub fn dir(cfg: &Value, at: &str) -> String {
+    let path = string(cfg, at).replace('\\', "/");
+    let path = path.trim_start_matches("./").trim_end_matches('/');
+    if path.is_empty() {
+        String::new()
+    } else {
+        format!("{path}/")
+    }
+}
+/// Where ticket retros live: `tickets/` in the retro folder.
+pub fn ticket_retros(cfg: &Value) -> Option<String> {
+    let retro = dir(cfg, "/paths/retro");
+    (!retro.is_empty()).then(|| format!("{retro}tickets/"))
+}
 pub fn starts_with_any(cfg: &Value, at: &str, file: &str) -> bool {
     strings(cfg, at).iter().any(|p| file.starts_with(p))
 }

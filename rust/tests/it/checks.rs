@@ -1807,3 +1807,69 @@ fn verification_invalid_plan_preserves_last_record() {
         assert_eq!(p.read(file), before);
     }
 }
+
+/// Ticket retros are committed with any ticket: scope lets them through, the rest of the retro
+/// folder stays unplanned, and the staged scan reads them for tokens.
+#[test]
+fn ticket_retros_are_plumbing_and_scanned() {
+    let p = project(json!({"paths":{"retro":"docs\\retro/"}}), &[]);
+    p.write("docs/retro/tickets/2026-12-23-PROJ-1.md", "# Ticket retro");
+    p.write("docs/retro/INDEX.md", "index");
+    p.dt(&args("check-scope", &[]))
+        .code(1)
+        .lacks("docs/retro/tickets/")
+        .has("unplanned file docs/retro/INDEX.md");
+    p.write(
+        "docs/retro/tickets/2026-12-23-PROJ-1.md",
+        "token ghp_Abcdefghij1234567890",
+    );
+    p.git(&["add", "-A"]);
+    p.dt(&args("check-staged", &[]))
+        .code(1)
+        .has("token-shaped text in docs/retro/tickets/2026-12-23-PROJ-1.md");
+}
+
+#[test]
+fn retro_file_lives_in_the_ticket_retros() {
+    let p = project(json!({}), &[]);
+    p.write(
+        STATE,
+        state(json!({"retroFile":"docs/delivery/retro/x.txt"})),
+    );
+    p.dt(&args("check-state", &[]))
+        .code(1)
+        .has("retroFile must be a .md path");
+    p.write(
+        STATE,
+        state(json!({"retroFile":"docs/delivery/retro/tickets/2026-12-23-PROJ-1-PROJ-2.md"})),
+    );
+    p.dt(&args("check-state", &[])).lacks("retroFile");
+}
+
+/// A ticket that changed code ships only with both review reports and a section 4 that says how
+/// the review ran and lists its review gaps.
+#[test]
+fn report_needs_the_code_review() {
+    let slices = json!({"slices":[{"id":"S1","acs":["AC01"],"dependsOn":[],"status":"done"}],
+        "blocked":[{"ac":"AC02","summary":"s","since":"2026-01-01","request":"r","recheck":"c","decision":"continue","resumePhase":"verify"}]});
+    let p = project(json!({}), &[(REPORT_FILE, REPORT), (STATE, &state(slices))]);
+    p.dt(&args("check-report", &[]))
+        .code(1)
+        .has("section 4: .delivery/proj-1/logs/review-standards.md is missing")
+        .has("section 4: .delivery/proj-1/logs/review-spec.md is missing")
+        .has("section 4: \"How it ran\" needs its Base row")
+        .has("section 4: subsection 4.6 Review gaps is missing");
+    p.write(".delivery/proj-1/logs/review-standards.md", "ok");
+    p.write(".delivery/proj-1/logs/review-spec.md", "ok");
+    let how = "| | |\n| --- | --- |\n| Base | `abc1234` |\n| Diffs | review-standards.diff 40 lines |\n\
+        | Mode | parallel |\n| Standards sources | docs/standards.md |\n| Spec inputs | spec, plan |\n\n\
+        ### 4.6 Review gaps\n\nNone.";
+    p.write(
+        REPORT_FILE,
+        REPORT.replace(
+            "## 4. Code review\n\nNone.",
+            &format!("## 4. Code review\n\n{how}"),
+        ),
+    );
+    p.dt(&args("check-report", &[])).code(0);
+}

@@ -59,7 +59,8 @@ fn inspect(
         "--diff-filter=ACMR",
     ])?;
     let files: Vec<_> = names.split_terminator('\0').collect();
-    let dirs = directories(cfg, key.unwrap_or(""));
+    let mut dirs = directories(cfg, key.unwrap_or("")).to_vec();
+    dirs.extend(config::ticket_retros(cfg));
     let test = test_pattern(cfg)?;
     let limit = config::number(cfg, "/evidence/maxFileMB");
     let secret = config::strings(cfg, "/guards/secretPaths")

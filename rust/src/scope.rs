@@ -40,9 +40,7 @@ pub fn changed(since: &str) -> Result<Vec<String>, String> {
     Ok(files.into_iter().collect())
 }
 pub fn directories(cfg: &Value, key: &str) -> [String; 3] {
-    let dir = |at: &str, id: &str| {
-        format!("{}/{id}/", config::string(cfg, at).trim_end_matches('/')).replace('\\', "/")
-    };
+    let dir = |at: &str, id: &str| format!("{}{id}/", config::dir(cfg, at));
     [
         dir("/paths/tickets", key),
         dir("/paths/state", &key.to_lowercase()),
@@ -127,7 +125,8 @@ pub fn inspect(cfg: &Value, s: &Value, key: &str, since: &str) -> Result<Report,
     let mut counts = [0; 5];
     let test = test_pattern(cfg)?;
     let snapshot = Regex::new(r"(^|/)(__snapshots__|[^/]*-snapshots)/").unwrap();
-    let adr = format!("{}/", config::string(cfg, "/paths/adr"));
+    let adr = config::dir(cfg, "/paths/adr");
+    let retros = config::ticket_retros(cfg);
     let plumbing = [
         "delivery.config.json",
         config::string(cfg, "/glossaryPath"),
@@ -152,7 +151,8 @@ pub fn inspect(cfg: &Value, s: &Value, key: &str, since: &str) -> Result<Report,
         } else if requested.contains(&f) {
             1
         } else if dirs.iter().any(|p| f.starts_with(p))
-            || f.starts_with(&adr)
+            || !adr.is_empty() && f.starts_with(&adr)
+            || retros.as_ref().is_some_and(|r| f.starts_with(r.as_str()))
             || plumbing.contains(&f.as_str())
             || f == ticket_file
             || matches("/localePaths")

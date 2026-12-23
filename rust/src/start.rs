@@ -78,7 +78,8 @@ fn history(cfg: &Value, s: &Value, key: &str, out: &mut Vec<String>, errors: &mu
 fn strays(cfg: &Value, key: &str) -> Option<String> {
     let roots: Vec<String> = ["/paths/tickets", "/paths/state", "/paths/evidence"]
         .iter()
-        .map(|p| format!("{}/", config::string(cfg, p).trim_end_matches('/')).replace('\\', "/"))
+        .map(|p| config::dir(cfg, p))
+        .filter(|r| !r.is_empty())
         .collect();
     let configured: Vec<String> = cfg["paths"]
         .as_object()

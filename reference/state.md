@@ -43,6 +43,7 @@
 - `type`: `story | bug`. `bug` (bug only): `{ "origins": [...], "redCommand", "rootCause": "<file:line — mechanism — probe>", "seam", "debugTags": [...] }`.
 - `shipStart` and `shipBase` are owned by `transition-state`. At G2 → ship they capture the prior commit count and HEAD. Append the current commit exactly once. Earlier commits belong to prior cycles.
 - `publish` is the final tracked phase. Legacy `done` uses the same recovery procedure. [Provider observations and merge holds](pr-ci.md#record-an-observation) are stored separately in the repository’s Git common directory under `dt-publication`. They are shared across local worktrees, not across clones.
+- `retroFile`: the [ticket retro](../phases/7-publish.md#ticket-retro) this ticket writes its section into; a [batch](../SKILL.md#start-of-every-run) shares one path. Unset until a batch or phase 7 sets it.
 - `deliveryTarget` sets the [last authorized action](../SKILL.md#delivery-target). Restore legacy limits before writes. `pushMode` controls timing within that limit.
 - `branch`: the integration branch. `pushMode`: `one-commit | each`, set at G1; unset reads as `one-commit`.
 - `phase`: `spec | plan | g1 | code | test-real | verify | review | g2 | ship | publish | done | respec | blocked`. `test-real` only with capability `real-api`.

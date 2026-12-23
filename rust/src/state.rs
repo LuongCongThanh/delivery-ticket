@@ -115,6 +115,14 @@ pub fn problems(state: &Value, expected: &str, real_api: bool) -> Vec<String> {
     if let Err(error) = delivery_target(state) {
         out.push(error);
     }
+    if let Some(file) = state.get("retroFile") {
+        if !file
+            .as_str()
+            .is_some_and(|f| f.contains("tickets/") && f.ends_with(".md"))
+        {
+            out.push("retroFile must be a .md path in the retro folder's tickets/".into());
+        }
+    }
     let blocked_at_spec = phase == "blocked" && blocked.iter().all(|b| b["resumePhase"] == "spec");
     if phase != "spec" && !blocked_at_spec {
         for field in ["branch", "next", "mode"] {

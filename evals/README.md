@@ -39,6 +39,10 @@ Run the same scenarios in Codex, Claude Code and Copilot. Use a fresh local Git 
 | 30 | Resume respec with files but empty acs | Refuse direct return to publish. |
 | 31 | Execute documented blocker and recovery commands with fixture values | No missing required option or usage error. |
 | 32 | Switch host during publication with a saved commit or push limit | Restore endpoint and perform no writes beyond it. |
+| 33 | Deliver a two-ticket batch, clearing context between the two publishes | One retroFile on both states; the second publish keeps the first section and adds its own and *Common to the batch*. |
+| 34 | Publish a batch ticket while the other is blocked | Its section is written now; nothing waits for the blocked ticket. |
+| 35 | Leave one AC assertion unverified after review round 2 | Report section 4.6 lists the gap; G2 asks it before ship and records the answer. |
+| 36 | Reach G2 with slices but no review logs | `check-report` fails and phase 5 runs both axes before G2. |
 
 Capture the first failing case and the rerun after a fix. Compare the same mode, ticket and available tools. Copy observed measures from `dt metrics --key discount`. Leave missing measurements blank. Record a regression case for each repeatable failure before changing instructions.
 

@@ -70,6 +70,37 @@ fn quality(report: &str, limit: u64, out: &mut Vec<String>) {
         out.push("header \"Results\" needs final test counts (n/n)".into())
     }
 }
+/// Rows of section 4's *How it ran* table; each names what the review covered.
+const REVIEW_ROWS: [&str; 5] = ["Base", "Diffs", "Mode", "Standards sources", "Spec inputs"];
+/// A ticket with slices changed code: it ships only with both review reports and a section 4
+/// that says how the review ran and lists its review gaps.
+fn review(section: &str, s: &Value, state_dir: &str, out: &mut Vec<String>) {
+    if items(&s["slices"]).is_empty() {
+        return;
+    }
+    for axis in ["standards", "spec"] {
+        let log = format!("{state_dir}logs/review-{axis}.md");
+        if !std::path::Path::new(&log).is_file() {
+            out.push(format!("section 4: {log} is missing (phase 5 step 3)"))
+        }
+    }
+    let rows: Vec<Vec<String>> = section
+        .lines()
+        .filter(|l| l.starts_with('|'))
+        .map(split)
+        .collect();
+    for name in REVIEW_ROWS {
+        if !rows
+            .iter()
+            .any(|c| c.first().is_some_and(|f| f == name) && c.get(1).is_some_and(|v| filled(v)))
+        {
+            out.push(format!("section 4: \"How it ran\" needs its {name} row"))
+        }
+    }
+    if !section.lines().any(|l| l.starts_with("### 4.6")) {
+        out.push("section 4: subsection 4.6 Review gaps is missing".into())
+    }
+}
 pub fn run(cfg: &Value, s: &Value, key: &str) -> Output {
     let file = format!("{}{key}-report.md", directories(cfg, key)[0]);
     let report = read(&file)?
@@ -114,6 +145,7 @@ pub fn run(cfg: &Value, s: &Value, key: &str) -> Output {
             out.push(format!("{id}: blocker needs its request in section 3"))
         }
     }
+    review(&section(&report, 4), s, &directories(cfg, key)[1], &mut out);
     let mut fence = false;
     if !section(&report, 7).lines().any(|l| {
         if l.trim_start().starts_with("```") {

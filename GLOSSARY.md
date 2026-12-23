@@ -115,15 +115,15 @@ The proof that each AC holds: a text index, check logs, and screenshots or video
 _Avoid_: artifacts, attachments
 
 **Review gap**:
-What the two-axis review could not settle in scope (an unverified assertion, a reported finding on an AC, reduced isolation, a check not run); listed in report section 4.6 and asked at G2 when it touches an AC, behavior or safety.
+What the two-axis review could not settle in scope: an AC whose assertion stays unverified, a reported finding on an AC, behavior or safety, an axis run with reduced isolation or without part of its diff, a check not run. Listed in report section 4.6 and asked at G2 when it touches an AC, behavior or safety.
 _Avoid_: open issue, gap (a spec-vs-design gap is a separate document)
 
 **Ticket retro**:
-The file a published ticket writes its section into, from `templates/ticket-retro.md`. A batch shares one file.
+The file each ticket writes from `templates/ticket-retro.md` when it is published, or at G2 for target review; path in `state.retroFile`.
 _Avoid_: lessons learned, postmortem
 
 **Batch**:
-The tickets one request asked to deliver together, or added to it in the same session; they hold the same `retroFile`.
+The tickets one request asked to deliver together, or added to it in the same session; their ticket retros share one folder.
 _Avoid_: group, bundle
 
 **Retro note**:

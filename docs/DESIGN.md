@@ -119,7 +119,7 @@ All paths are overridable in the config. State and snapshots never hold tokens o
 
 ## Retro (ADR 0006)
 
-- **Every ticket** (phase publish): its section of a [ticket retro](../phases/7-publish.md#ticket-retro) and a retro note in `.delivery/retro-queue.md`. No changes.
+- **Every ticket** (phase publish, or G2 at target review): its own [ticket retro](../phases/7-publish.md#ticket-retro) and a retro note in `.delivery/retro-queue.md`. No changes.
 - **Every `retro.every` (default 7) published tickets:** full retro as a gate. Report `docs/delivery/retro/<date>-retro-<n>.md`: scope (tickets, dates); repeated mistakes with evidence; **improvements to the project** (gotchas, hooks, scripts, tests — files and reasons); **improvements to the skill** (files and reasons, committed in the skill repo with a CHANGELOG entry); rejected proposals with reasons (not proposed again); left for later. One line per retro in `INDEX.md`. Clear the queue afterwards.
 - Lesson home: project-specific → project; true for every project → skill; unsure → project.
 

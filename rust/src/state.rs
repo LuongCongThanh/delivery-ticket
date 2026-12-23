@@ -96,6 +96,20 @@ pub(crate) fn date_prefix(value: &str) -> bool {
         })
 }
 
+/// `retroFile`, when set, names a Markdown file under the ticket retros folder.
+pub fn retro_file(state: &Value, cfg: &Value) -> Option<String> {
+    let file = state.get("retroFile").filter(|f| !f.is_null())?;
+    let Some(retros) = crate::config::ticket_retros(cfg) else {
+        return Some("retroFile needs paths.retro".into());
+    };
+    let inside = file
+        .as_str()
+        .map(crate::config::normalize)
+        .is_some_and(|f| {
+            f.starts_with(&retros) && f.ends_with(".md") && !f.split('/').any(|part| part == "..")
+        });
+    (!inside).then(|| format!("retroFile must be a .md file under {retros}"))
+}
 pub fn problems(state: &Value, expected: &str, real_api: bool) -> Vec<String> {
     let mut out = Vec::new();
     let phase = text(&state["phase"]);
@@ -114,14 +128,6 @@ pub fn problems(state: &Value, expected: &str, real_api: bool) -> Vec<String> {
     }
     if let Err(error) = delivery_target(state) {
         out.push(error);
-    }
-    if let Some(file) = state.get("retroFile") {
-        if !file
-            .as_str()
-            .is_some_and(|f| f.contains("tickets/") && f.ends_with(".md"))
-        {
-            out.push("retroFile must be a .md path in the retro folder's tickets/".into());
-        }
     }
     let blocked_at_spec = phase == "blocked" && blocked.iter().all(|b| b["resumePhase"] == "spec");
     if phase != "spec" && !blocked_at_spec {

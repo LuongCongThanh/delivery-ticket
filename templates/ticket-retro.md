@@ -1,32 +1,23 @@
-<!-- Write the content in the config's `language`; keep the headings. One `## <KEY>` section per ticket; a batch keeps every ticket's section and adds "Common to the batch". -->
-# Ticket retro: <KEY>[, <KEY>, …]
+<!-- Write the content in the config's `language`; keep the headings. One file per ticket: a batch keeps its tickets' files in one folder. -->
+# Ticket retro: <KEY>
 
-| Ticket | Mode | Slices | Delivery target | Spec → publish |
+| Mode | Slices | Delivery target | Spec → publish | Batch |
 | --- | --- | --- | --- | --- |
-| <KEY> | lite / full | <n> | review / commit / push / pr | <yyyy-mm-dd> → <yyyy-mm-dd> |
+| lite / full | <n> | review / commit / push / pr | <yyyy-mm-dd> → <yyyy-mm-dd> | <the other keys, or none> |
 
-## Common to the batch
-
-<!-- Batch only, once two or more sections are filled: a cause seen on two or more of its tickets. -->
-
-| # | Problem | Tickets | Cause | Possible prevention |
-| --- | --- | --- | --- | --- |
-
-## <KEY>
-
-### Went well
+## Went well
 
 - <a step that needed no rework, and why>
 
-### Rework
+## Rework
 
 | # | What went wrong | Cost (retries, review rounds, hook blocks, repairs) | Cause | Possible prevention |
 | --- | --- | --- | --- | --- |
 
-### User corrections
+## User corrections
 
 - <what the user corrected or decided that the flow should have settled; "none" when none>
 
-### Waits
+## Waits
 
 - <time spent waiting on approvals or external requests, kept apart from active work>

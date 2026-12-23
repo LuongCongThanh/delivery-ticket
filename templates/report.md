@@ -31,7 +31,7 @@ Link the gate summary and `verification.json`. List optional skips with reasons 
 
 ## 4. Code review
 
-How it ran (`check-report` reads these rows; one line each):
+How it ran (`check-report` needs every row; one line each):
 
 | | |
 | --- | --- |
@@ -40,8 +40,8 @@ How it ran (`check-report` reads these rows; one line each):
 | Mode | <parallel / sequential / main; isolation limits> |
 | Standards sources | <docs.standards, docs.testing files> |
 | Spec inputs | <spec, plan, API contract, userRequested> |
-| Mechanical checks | <check-test-design, check-ac-trace, check-scope, capability checks: result> |
-| Rounds | <0–2: what each round fixed; round check result> |
+| Mechanical checks | <each mechanical check and its result> |
+| Rounds | <rounds run (0–2), their fixes, round check result> |
 
 ### 4.1 Standards
 
@@ -69,9 +69,9 @@ How it ran (`check-report` reads these rows; one line each):
 
 ### 4.6 Review gaps
 
-<"None." when the review left none.>
+<one row per gap, or a line saying there is none>
 
-| # | Gap | Touches (AC / behavior / safety / none) | Recommendation | Decision (user, date / not asked: reason) |
+| # | Gap | Touches (AC id / behavior / safety / none; keep these words) | Recommendation | Decision (user, date: answer; "not asked: reason" only for none) |
 | --- | --- | --- | --- | --- |
 
 ## 5. Risks and open items

@@ -48,7 +48,7 @@ Include provider, repository slug, observation time and sanitized run IDs when a
 
 ## Repair
 
-For a failed hook, changed verification inputs, conflict resolution or CI defect, identify the affected ACs and slices. Check sources first. Use [respec](../phases/respec.md) only for changed requirements. Otherwise run from `ship`, `publish` or legacy `done`:
+A conflict only in the retro queue keeps both sides' lines, with no Repair. For a failed hook, changed verification inputs, any other conflict resolution or CI defect, identify the affected ACs and slices. Check sources first. Use [respec](../phases/respec.md) only for changed requirements. Otherwise run from `ship`, `publish` or legacy `done`:
 
 ```text
 <dt> transition-state --key <KEY> --to code --repair <ready-slice> --next "reproduce failure" --reason "<job or hook and SHA>"

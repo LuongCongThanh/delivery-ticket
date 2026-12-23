@@ -27,20 +27,27 @@ pub fn strings<'a>(cfg: &'a Value, at: &str) -> Vec<&'a str> {
         .filter_map(Value::as_str)
         .collect()
 }
-/// A configured folder as a `/`-terminated, forward-slash prefix; empty stays empty.
-pub fn dir(cfg: &Value, at: &str) -> String {
-    let path = string(cfg, at).replace('\\', "/");
-    let path = path.trim_start_matches("./").trim_end_matches('/');
-    if path.is_empty() {
-        String::new()
-    } else {
-        format!("{path}/")
+/// A path as git prints it: forward slashes, no leading `./`.
+pub fn normalize(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let mut rest = path.as_str();
+    while let Some(next) = rest.strip_prefix("./") {
+        rest = next
     }
+    rest.to_owned()
+}
+fn folder_prefix(path: &str) -> Option<String> {
+    let path = normalize(path);
+    let path = path.trim_end_matches('/');
+    (!path.is_empty() && path != ".").then(|| format!("{path}/"))
+}
+/// A configured folder as a `/`-terminated prefix of git paths; `None` when unset or the root.
+pub fn folder(cfg: &Value, at: &str) -> Option<String> {
+    folder_prefix(string(cfg, at))
 }
 /// Where ticket retros live: `tickets/` in the retro folder.
 pub fn ticket_retros(cfg: &Value) -> Option<String> {
-    let retro = dir(cfg, "/paths/retro");
-    (!retro.is_empty()).then(|| format!("{retro}tickets/"))
+    folder(cfg, "/paths/retro").map(|retro| format!("{retro}tickets/"))
 }
 pub fn starts_with_any(cfg: &Value, at: &str, file: &str) -> bool {
     strings(cfg, at).iter().any(|p| file.starts_with(p))
@@ -193,5 +200,34 @@ fn validate(v: &Value, rule: &Value, schema: &Value, at: &str, out: &mut Vec<Str
                 validate(child, r, schema, &field, out)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_prefixes_read_like_git_paths() {
+        for (configured, prefix) in [
+            ("docs/tickets", Some("docs/tickets/")),
+            ("docs/tickets/", Some("docs/tickets/")),
+            ("./docs\\tickets\\", Some("docs/tickets/")),
+            ("././docs", Some("docs/")),
+            ("", None),
+            (".", None),
+            ("./", None),
+            ("/", None),
+        ] {
+            assert_eq!(
+                folder_prefix(configured).as_deref(),
+                prefix,
+                "{configured:?}"
+            );
+        }
+        assert_eq!(
+            normalize(".\\.delivery\\retro-queue.md"),
+            ".delivery/retro-queue.md"
+        );
     }
 }

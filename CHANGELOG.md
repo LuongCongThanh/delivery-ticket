@@ -2,6 +2,17 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.6.2 (2026-12-23)
+
+Lessons from fashion-store-cms retro 2 (12 tickets).
+
+- The ticket's own markdown file is no longer a verification input: a status or result note written there after full verify keeps `check-verification` OK. Its AC changes still go through the source check.
+- `collect-evidence` maps an `evidence-map.json` key `<test file>#<test name>` to the result of that test in that file; it used to fail it as a missing test file. It also reads a script's own results, `{"tests":[{"title","status","error"}]}`, so an AC that only a real-API script proves reaches the evidence index.
+- Config `instructionBlocks: false` for a project whose own instructions point at the flow (an overlay skill): `onboard --verify` stops requiring the agent blocks and `--write-blocks` writes none.
+- `onboard --verify` accepts `npm ci` and `npm i` as the package manager's own commands.
+- Phase 2 step 3 lists the test data every check needs, browser checks included (seeded records, accounts with known credentials kept outside the repo, single-use links, a mail catcher, branches no browser reaches), and G1 asks it. Phase 3: a test already green on `HEAD` proves the change by going red when the guarded part is reverted.
+- Eval cases 39–41.
+
 ## 0.6.1 (2026-12-23)
 
 - Each ticket writes its own ticket retro (`templates/ticket-retro.md`, under `<paths.retro>/tickets/`, path in `state.retroFile`) and a one-line retro note when it is published, or at G2 for target `review`. Repairs add their rework rows. The periodic retro reads the ticket retros the notes point at; notes in the old 3–5 line format still count.

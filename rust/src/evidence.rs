@@ -66,11 +66,18 @@ fn files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     all.sort();
     Ok(all)
 }
-fn tests<'a>(suite: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
+/// One collected result: the test file (may be empty), the test title and the result.
+type Found<'a> = (&'a str, &'a str, &'a Value);
+/// Playwright JSON (`suites`).
+fn tests<'a>(suite: &'a Value, out: &mut Vec<Found<'a>>) {
     for spec in items(&suite["specs"]) {
+        let file = match text(&spec["file"]) {
+            "" => text(&suite["file"]),
+            file => file,
+        };
         for case in items(&spec["tests"]) {
             if let Some(last) = items(&case["results"]).last() {
-                out.push((text(&spec["title"]), last))
+                out.push((file, text(&spec["title"]), last))
             }
         }
     }
@@ -79,15 +86,36 @@ fn tests<'a>(suite: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
     }
 }
 /// Vitest and Jest JSON (`testResults`); tests that did not run are left out.
-fn runner_tests<'a>(report: &'a Value, out: &mut Vec<(&'a str, &'a Value)>) {
-    for case in items(&report["testResults"])
-        .iter()
-        .flat_map(|file| items(&file["assertionResults"]))
-    {
-        if matches!(text(&case["status"]), "passed" | "failed") {
-            out.push((text(&case["title"]), case))
+fn runner_tests<'a>(report: &'a Value, out: &mut Vec<Found<'a>>) {
+    for file in items(&report["testResults"]) {
+        for case in items(&file["assertionResults"]) {
+            if matches!(text(&case["status"]), "passed" | "failed") {
+                out.push((text(&file["name"]), text(&case["title"]), case))
+            }
         }
     }
+}
+/// A script's own results (`{"tests":[{"title","status","error"}]}`), for checks no test runner runs, such as a real-API script.
+fn plain_tests<'a>(report: &'a Value, out: &mut Vec<Found<'a>>) {
+    for case in items(&report["tests"]) {
+        if matches!(text(&case["status"]), "passed" | "failed") {
+            out.push((text(&case["file"]), text(&case["title"]), case))
+        }
+    }
+}
+/// The evidence-map key `<file>#<title>` that names this result: the title matches exactly and the file by its path end.
+fn file_title<'m>(
+    mapping: &'m serde_json::Map<String, Value>,
+    file: &str,
+    title: &str,
+) -> Option<&'m str> {
+    let file = posix(Path::new(file));
+    mapping.keys().map(String::as_str).find(|key| {
+        key.split_once('#').is_some_and(|(at, name)| {
+            let at = config::normalize(at);
+            name == title && !at.is_empty() && (file == at || file.ends_with(&format!("/{at}")))
+        })
+    })
 }
 /// Failures for the tests of Vitest and Jest files that failed outside a test (an import, `beforeAll`), by title or id.
 // why: such a file reports its tests as skipped or not at all, and the PASS of an earlier run would stay as proof.
@@ -290,6 +318,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
     fn step(k: &str) -> Option<&str> {
         k.strip_prefix("step:").map(str::trim)
     }
+    let titled = |k: &str| k.contains('#') && file_key.is_match(k.split('#').next().unwrap_or(""));
     let ids: Vec<_> = mapping
         .keys()
         .filter(|k| !file_key.is_match(k) && step(k).is_none())
@@ -301,11 +330,14 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
         let mut results = vec![];
         tests(&report, &mut results);
         runner_tests(&report, &mut results);
+        plain_tests(&report, &mut results);
         let unrun = unrun_tests(&report, &ids, &mut output);
-        results.extend(unrun.iter().map(|(title, case)| (title.as_str(), case)));
-        for (title, r) in results {
+        results.extend(unrun.iter().map(|(title, case)| ("", title.as_str(), case)));
+        for (file, title, r) in results {
             let id = if mapping.contains_key(title) {
                 title
+            } else if let Some(key) = file_title(mapping, file, title) {
+                key
             } else {
                 id_regex
                     .captures(title)
@@ -355,6 +387,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
                 .as_str()
                 .or_else(|| r["error"]["message"].as_str())
                 .or_else(|| r["failureMessages"][0].as_str())
+                .or_else(|| r["error"].as_str())
                 .unwrap_or("");
             let error = first_line(err);
             let seconds = (r["duration"].as_f64().unwrap_or(0.) / 100.).round() / 10.;
@@ -417,7 +450,7 @@ pub fn run(cfg: &Value, key: &str, a: &Args) -> Output {
             rows.push(json!({"ac":ac,"test":name,"kind":"step","result":result,"error":error,"files":[],"folder":"logs/"}));
             continue;
         }
-        if !file_key.is_match(name) {
+        if !file_key.is_match(name) || titled(name) {
             continue;
         }
         let error = if !Path::new(name).exists() {

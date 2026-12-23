@@ -449,6 +449,46 @@ fn collect_evidence_reads_vitest_json() {
     assert_eq!(meta("AC02/tc-api-002")["error"], "Error: expected 400");
 }
 
+/// fashion-store-cms retro 2: a `<file>#<title>` key was taken for a test file and failed as "test file not found".
+#[test]
+fn collect_evidence_maps_a_file_and_title_key() {
+    let map =
+        json!({"e2e/colors.spec.ts#saves a color":"AC01","e2e/sizes.spec.ts#saves a color":"AC02"})
+            .to_string();
+    let p = project(json!({}), &[(MAP, &map)]);
+    let report = json!({"suites":[{"file":"colors.spec.ts","specs":[
+        {"title":"saves a color","file":"e2e/colors.spec.ts","tests":[{"results":[{"status":"passed","duration":10}]}]}]}]});
+    p.write("pw.json", report.to_string());
+    p.dt(&args("collect-evidence", &["--results", "pw.json"]))
+        .code(0)
+        .has("PASS e2e/AC01/")
+        .has("(1 rows, 0 FAIL)")
+        .lacks("test file not found")
+        .lacks("unmapped");
+}
+
+/// fashion-store-cms retro 2: a real-API script's results never reached INDEX, so check-ac-trace was red at ship.
+#[test]
+fn collect_evidence_reads_a_scripts_own_results() {
+    let map = json!({"REAL-A-001":"AC01","REAL-A-002":"AC02"}).to_string();
+    let p = project(json!({}), &[(MAP, &map)]);
+    let report = json!({"tests":[
+        {"title":"REAL-A-001: invitation is accepted","status":"passed"},
+        {"title":"REAL-A-002: expired link is refused","status":"failed","error":"expected 410, got 200"},
+        {"title":"REAL-A-003: not run","status":"skipped"}]});
+    p.write("real-a.json", report.to_string());
+    p.dt(&args(
+        "collect-evidence",
+        &["--kind", "real", "--results", "real-a.json"],
+    ))
+    .code(0)
+    .line("PASS real/AC01/real-a-001")
+    .line("FAIL real/AC02/real-a-002")
+    .lacks("REAL-A-003");
+    let meta = p.json("evidence/PROJ-1/real/AC02/real-a-002/meta.json");
+    assert_eq!(meta["error"], "expected 410, got 200");
+}
+
 /// A file that fails outside its tests must not leave the PASS of an earlier run as proof.
 #[test]
 fn collect_evidence_fails_the_tests_of_a_file_that_did_not_run() {
@@ -1645,6 +1685,27 @@ fn verification_distinguishes_missing_required_checks_and_irrelevant_changes() {
     p.dt(&args("check-verification", &[])).code(1).has("STALE");
     p.write("src/discount.js", "a");
     full_verify(&p).code(0).has("N/A");
+}
+
+/// fashion-store-cms retro 2: a result note written in the ticket's own file after verify made it stale on four tickets.
+#[test]
+fn verification_leaves_the_tickets_own_file_out() {
+    let p = project(json!({"commands":{"testFiles":"echo fine"}}), &[]);
+    p.write(
+        STATE,
+        state(json!({"sources":{"ticket":{"kind":"markdown","ref":"./docs/tasks/1-demo.md"}}})),
+    );
+    p.write("docs/tasks/1-demo.md", "status: in-progress");
+    p.write("src/discount.js", "new");
+    full_verify(&p).code(0).has("GATE GREEN");
+    p.dt(&args("check-verification", &[])).code(0);
+    p.write(
+        "docs/tasks/1-demo.md",
+        "status: in-progress\n\n## Comments\n\n- verified",
+    );
+    p.dt(&args("check-verification", &[])).code(0);
+    p.write("docs/tasks/2-other.md", "another ticket");
+    p.dt(&args("check-verification", &[])).code(1).has("STALE");
 }
 
 #[test]

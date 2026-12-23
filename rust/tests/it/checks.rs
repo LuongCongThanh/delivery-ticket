@@ -489,6 +489,88 @@ fn collect_evidence_reads_a_scripts_own_results() {
     assert_eq!(meta["error"], "expected 410, got 200");
 }
 
+/// be-demo retro 7: titles start with the rule code and end with the test id, so a map keyed by test id gave no row.
+#[test]
+fn collect_evidence_reads_a_test_id_at_the_end_of_a_title() {
+    let map =
+        json!({"TC-CLOCK-012":"AC01","TC-CLOCK-013":"AC02","TC-CLOCK-099":"AC02"}).to_string();
+    let p = project(json!({}), &[(MAP, &map)]);
+    let case =
+        |title: &str| json!({"title":title,"status":"passed","duration":1,"failureMessages":[]});
+    let report = json!({"testResults":[{"assertionResults":[
+        case("BR-AUTH-05: a stale clock is refused [TC-CLOCK-012]"),
+        case("[TC-CLOCK-013] ADR 0007: the clock is injected"),
+        case("BR-AUTH-06: no test id here")]}]});
+    p.write("vitest.json", report.to_string());
+    p.dt(&args("collect-evidence", &["--results", "vitest.json"]))
+        .code(0)
+        .line("PASS e2e/AC01/tc-clock-012")
+        .line("PASS e2e/AC02/tc-clock-013")
+        .line("unmapped (not collected): BR-AUTH-06: no test id here")
+        .has("WARN map keys no result matched")
+        .has(": TC-CLOCK-099");
+    let meta = p.json("evidence/PROJ-1/e2e/AC01/tc-clock-012/meta.json");
+    assert_eq!(meta["test"], "TC-CLOCK-012");
+    // A later run that collects only TC-CLOCK-099 keeps the earlier rows: no key is reported then.
+    let report = json!({"testResults":[{"assertionResults":[case("TC-CLOCK-099: late")]}]});
+    p.write("vitest.json", report.to_string());
+    p.dt(&args("collect-evidence", &["--results", "vitest.json"]))
+        .code(0)
+        .has("(3 rows, 0 FAIL)")
+        .lacks("WARN map keys");
+}
+
+/// Issue #16: a title with `/` was read as a test file and failed as "test file not found".
+#[test]
+fn collect_evidence_reads_a_title_with_a_slash_as_a_title() {
+    let map = json!({"BR-CAT-06: weight is in g/m":"AC01","src/cart.test.js":"AC02"}).to_string();
+    let p = project(
+        json!({}),
+        &[
+            (MAP, &map),
+            ("src/cart.test.js", "test"),
+            (
+                ".delivery/proj-1/logs/gate/verify/summary.md",
+                "# Gate verify\n\nGATE GREEN\n",
+            ),
+        ],
+    );
+    let report = json!({"testResults":[{"assertionResults":[
+        {"title":"BR-CAT-06: weight is in g/m","status":"passed","duration":1,"failureMessages":[]}]}]});
+    p.write("vitest.json", report.to_string());
+    p.dt(&args("collect-evidence", &["--results", "vitest.json"]))
+        .code(0)
+        .has("PASS e2e/AC01/")
+        .has("(2 rows, 0 FAIL)")
+        .lacks("test file not found")
+        .lacks("WARN map keys");
+}
+
+/// be-demo retro 7: a map written AC → test gave no row and no error.
+#[test]
+fn collect_evidence_refuses_a_reversed_or_unusable_map() {
+    for (map, says) in [
+        (
+            json!({"AC01":"step:script:conventions"}),
+            r#""AC01": "step:script:conventions" is reversed"#,
+        ),
+        (json!({"AC02":"TC-CART-001"}), "is reversed"),
+        (
+            json!({"TC-CART-001":"cart"}),
+            r#"maps to "cart", not to AC ids"#,
+        ),
+        (json!({"TC-CART-001":["AC01"]}), "not to AC ids"),
+    ] {
+        let p = project(json!({}), &[(MAP, &map.to_string())]);
+        let before = p.snapshot();
+        p.dt(&args("collect-evidence", &[]))
+            .code(2)
+            .has("evidence-map.json: ")
+            .has(says);
+        assert_eq!(p.snapshot(), before);
+    }
+}
+
 /// A file that fails outside its tests must not leave the PASS of an earlier run as proof.
 #[test]
 fn collect_evidence_fails_the_tests_of_a_file_that_did_not_run() {
@@ -792,6 +874,49 @@ fn default_guards_catch_focused_tests() {
     p.dt(&args("check-staged", &[])).code(0);
 }
 
+/// be-demo retro 7: a skip already on the base blocked every later commit to that file.
+#[test]
+fn check_staged_reads_only_the_lines_a_commit_adds() {
+    let p = project(json!({}), &[]);
+    let skipped = format!("it.{}('later', () => {{}});\n", "skip");
+    p.write("src/cart.test.js", &skipped);
+    p.commit("a skipped test on the base");
+    p.write(
+        "src/cart.test.js",
+        format!("{skipped}it('works', () => {{}});\n"),
+    );
+    p.git(&["add", "-A"]);
+    p.dt(&args("check-staged", &[]))
+        .code(0)
+        .lacks("focused or skipped");
+    p.write(
+        "src/cart.test.js",
+        format!("{skipped}it.{}('new', () => {{}});\n", "only"),
+    );
+    p.git(&["add", "-A"]);
+    p.dt(&args("check-staged", &[]))
+        .code(1)
+        .has("focused or skipped test in src/cart.test.js");
+}
+
+/// Issue #18: `slices[0].status` wrote a literal key `slices[0]` and printed SET OK.
+#[test]
+fn set_state_refuses_a_bracket_path() {
+    let p = project(json!({}), &[]);
+    p.write(
+        STATE,
+        state(json!({"slices":[{"id":"S1","status":"todo"}]})),
+    );
+    let before = p.snapshot();
+    p.dt(&args("set-state", &["--set", "slices[0].status=done"]))
+        .code(1)
+        .has("SET RED: slices[0].status: use slices.0 or slices.<id>, not slices[0]");
+    assert_eq!(p.snapshot(), before);
+    p.dt(&args("set-state", &["--set", "slices.0.status=done"]))
+        .code(0);
+    assert_eq!(p.json(STATE)["slices"][0]["status"], "done");
+}
+
 #[test]
 fn test_files_follow_the_default_pattern() {
     let p = project(json!({"guards":{"forbiddenTestPatterns":[FOCUS]}}), &[]);
@@ -936,6 +1061,37 @@ fn check_ship_matches_complete_keys() {
     }
 }
 
+/// be-demo retro 7: after a rebase onto the base, the base's new commits counted as not the ticket's.
+#[test]
+fn check_ship_leaves_out_the_bases_commits_after_a_rebase() {
+    let p = Project::new(json!({}), &[("a", "a")]);
+    p.write(
+        ".delivery/proj-1/state.json",
+        state(json!({"key":"PROJ-1","branch":"feat/x"})),
+    );
+    p.commit("state");
+    p.git(&["switch", "-q", "-c", "feat/x"]);
+    p.write("b", "b");
+    p.commit("PROJ-1: own work");
+    p.git(&["update-ref", "refs/remotes/origin/feat/x", "HEAD"]);
+    p.git(&["switch", "-q", "main"]);
+    p.write("c", "c");
+    p.commit("chore: merged meanwhile");
+    p.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    p.git(&["switch", "-q", "feat/x"]);
+    p.git(&["rebase", "-q", "main"]);
+    let ship = ["check-ship", "--key", "PROJ-1"];
+    p.dt(&ship)
+        .lacks("chore: merged meanwhile")
+        .lacks("WARN base");
+    // A commit of no ticket made on the branch is still reported.
+    p.commit("fix: unrelated");
+    p.dt(&ship)
+        .code(1)
+        .has("not this ticket's: ")
+        .has("fix: unrelated");
+}
+
 /// A slug key such as `107-shared-store`, whose commits name only the tracker's number.
 #[test]
 fn a_slug_key_is_found_by_the_id_it_starts_with() {
@@ -1003,6 +1159,53 @@ fn a_slug_key_is_found_by_the_id_it_starts_with() {
     p.dt(&["check-ship", "--key", "login-form"])
         .lacks("login-form: add it")
         .has("fix: another login bug");
+}
+
+/// be-demo retro 7 (Ticket 89): a slice of only `.json` and `.md` files gave the linter no file to lint, so it failed.
+#[test]
+fn slice_gate_lints_only_source_files() {
+    let p = project(gate_config(), &[]);
+    p.write("config/rules.json", "{}");
+    p.write("src/discount.js", "edited");
+    let gate = |files: &str| p.dt(&args("slice-gate", &["--label", "data", "--files", files]));
+    gate("config/rules.json,docs/notes.md")
+        .has("SKIP  lint — no source file to lint among these files")
+        .lacks("lint config/rules.json");
+    gate("config/rules.json,src/discount.js")
+        .has("GREEN lint")
+        .lacks("SKIP  lint");
+    let log = std::fs::read_to_string(
+        std::env::temp_dir().join("delivering-tickets/proj-1/data/lint.log"),
+    )
+    .unwrap();
+    assert!(
+        log.contains("src/discount.js") && !log.contains("rules.json"),
+        "{log}"
+    );
+}
+
+/// be-demo retro 7 (retro 6 L3): the retro gate was red on the scope of a ticket and its lost test files.
+#[test]
+fn the_retro_gate_checks_the_retros_own_changes() {
+    let p = project(gate_config(), &[]);
+    p.write("src/discount.js", "edited");
+    let gone = "src/gone.test.js";
+    p.write(gone, "test");
+    let sha = p.commit("PROJ-1: add a test");
+    p.git(&["rm", "-q", gone]);
+    p.commit("PROJ-2: remove it");
+    p.write(STATE, state(json!({"commits":[{"sha":sha}]})));
+    p.write("scripts/check.js", "changed by the retro");
+    let r = p.dt(&args("slice-gate", &["--label", "retro"]));
+    r.has("GREEN lint").lacks("scope").lacks(gone);
+    let log = std::fs::read_to_string(
+        std::env::temp_dir().join("delivering-tickets/proj-1/retro/lint.log"),
+    )
+    .unwrap();
+    assert!(
+        log.contains("scripts/check.js") && !log.contains("discount"),
+        "{log}"
+    );
 }
 
 fn gate_config() -> Value {

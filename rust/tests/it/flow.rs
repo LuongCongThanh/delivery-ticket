@@ -98,7 +98,13 @@ fn a_green_gate_closes_its_slice() {
     gate("S1", "src/cart.test.js")
         .code(0)
         .line("SLICE DONE S1, ready: S2");
-    let slice = p.json(STATE)["slices"][0].clone();
+    // A session that is cleared now starts with the next slice.
+    let s = p.json(STATE);
+    assert_eq!(
+        (&s["currentSlice"], &s["next"]),
+        (&json!("S2"), &json!("phase 3: start S2"))
+    );
+    let slice = s["slices"][0].clone();
     assert_eq!(
         (&slice["status"], &slice["handoff"]),
         (&json!("done"), &json!("use total()"))
@@ -106,6 +112,43 @@ fn a_green_gate_closes_its_slice() {
     gate("S2", "src/cart.test.js")
         .code(0)
         .line("SLICE DONE S2, run the final check");
+    assert_eq!(p.json(STATE)["next"], "phase 3: run the final check");
+}
+
+#[test]
+fn a_handoff_that_is_too_long_is_refused_before_the_gate_runs() {
+    let p = planned(json!({"phase":"code","currentSlice":"S1","gates":{"g1":"2026-01-01"}}));
+    let before = p.read(STATE);
+    let rest = [
+        "--label",
+        "S1",
+        "--files",
+        "src/cart.test.js",
+        "--handoff",
+        "1\n2\n3\n4\n5\n6",
+    ];
+    p.dt(&args("slice-gate", &rest))
+        .code(2)
+        .has("at most 5 lines");
+    assert_eq!(p.read(STATE), before);
+}
+
+#[test]
+fn a_parallel_slice_stays_the_current_one() {
+    let p = planned(
+        json!({"phase":"code","currentSlice":"S2","gates":{"g1":"2026-01-01"},"slices":[
+        {"id":"S1","status":"code","dependsOn":[]},{"id":"S2","status":"code","dependsOn":[]}]}),
+    );
+    let rest = [
+        "--label",
+        "S1",
+        "--files",
+        "src/cart.test.js",
+        "--handoff",
+        "x",
+    ];
+    p.dt(&args("slice-gate", &rest)).code(0);
+    assert_eq!(p.json(STATE)["currentSlice"], "S2");
 }
 
 /// One call of the main session that read `tokens`, most of them from the cache.

@@ -14,9 +14,9 @@ Two slices run at once only when neither slice's files select the other's tests 
 
 Work only on `state.currentSlice` (unset → the first slice not `done` whose `dependsOn` are all `done`). The main session sets the slice `status: "code"` and `startedAt` before it hands the slice off, so a cleared context right after still shows `SLICE OPEN`.
 
-Give the slice check its `--handoff` (≤ 5 lines: exports, decisions, notes for later slices): when green it stores the handoff, sets the slice `done` and names the slices that can start. A slice sub-agent returns here.
+Give the slice check its `--handoff` (≤ 5 lines: exports, decisions, notes for later slices): when green it stores the handoff, sets the slice `done`, names the slices that can start and makes the first one `currentSlice`. A slice sub-agent returns here and passes `CLEAR NOW` on: only the main session acts on it.
 
-Then the main session evaluates *Needs user* items under SKILL.md → *Gates*, reaches the clear point, picks the next ready slice as `currentSlice` and starts it. After the last slice it runs the `final` check.
+Then the main session evaluates *Needs user* items under SKILL.md → *Gates*, reaches the clear point and starts `currentSlice`. After the last slice it runs the `final` check.
 
 ## Inside a slice
 

@@ -319,7 +319,10 @@ fn guards(s: &Value, to: &str, real_api: bool, resolve: &str, repair: bool) -> V
     p
 }
 /// Whether `label` is a slice, before its checks take their time.
-pub fn known_slice(s: &Value, label: &str) -> Result<(), String> {
+pub fn known_slice(s: &Value, label: &str, handoff: &str) -> Result<(), String> {
+    if handoff.trim().lines().count() > 5 {
+        return Err("--handoff holds at most 5 lines: only what later slices reuse".into());
+    }
     let known = items(&s["slices"]).iter().any(|x| x["id"] == label);
     known
         .then_some(())
@@ -333,7 +336,6 @@ pub fn finish_slice(t: &mut Ticket, a: &Args, key: &str) -> Result<String, Strin
     let slice = slice.ok_or_else(|| format!("no slice {id} any more"))?;
     slice["status"] = json!("done");
     slice["handoff"] = json!(a.get("handoff"));
-    t.save()?;
     let slices = items(&t.data["slices"]);
     let done = |id: &Value| {
         slices
@@ -343,13 +345,24 @@ pub fn finish_slice(t: &mut Ticket, a: &Args, key: &str) -> Result<String, Strin
     let ready: Vec<_> = slices
         .iter()
         .filter(|x| x["status"] == "todo" && items(&x["dependsOn"]).iter().all(done))
-        .map(|x| text(&x["id"]))
+        .map(|x| text(&x["id"]).to_string())
         .collect();
-    let next = match ready[..] {
+    let next: String = match ready[..] {
         [] if slices.iter().all(|x| x["status"] == "done") => "run the final check".into(),
         [] => "wait for the open slices".into(),
         _ => format!("ready: {}", ready.join(", ")),
     };
+    // A cleared session starts from these two. While a parallel slice is the current one, it stays so.
+    if t.data["currentSlice"] == id || t.data["currentSlice"].is_null() {
+        t.data["next"] = match ready.first() {
+            Some(first) => {
+                t.data["currentSlice"] = json!(first);
+                json!(format!("phase 3: start {first}"))
+            }
+            None => json!(format!("phase 3: {next}")),
+        };
+    }
+    t.save()?;
     let clear = crate::context::clear_line(key).map(|line| format!("\n{line}"));
     Ok(format!(
         "\nSLICE DONE {id}, {next}{}",
@@ -359,7 +372,8 @@ pub fn finish_slice(t: &mut Ticket, a: &Args, key: &str) -> Result<String, Strin
 /// Whether the move just made is a clear point: G1 closed, or the evidence complete.
 pub fn clear_point(s: &Value) -> bool {
     let last = &s["lastTransition"];
-    last["from"] == "g1" || last["from"] == "verify" && last["to"] == "review"
+    last["from"] == "g1" && last["to"] == "code"
+        || last["from"] == "verify" && last["to"] == "review"
 }
 pub fn transition(t: &mut Ticket, a: &Args, cfg: &Value, real_api: bool) -> Output {
     let s = &mut t.data;

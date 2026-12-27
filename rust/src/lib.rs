@@ -307,7 +307,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
         "check-verification" => return verification::check(&config, state, key),
         "slice-gate" => {
             if a.has("handoff") {
-                workflow::known_slice(state, a.get("label"))?;
+                workflow::known_slice(state, a.get("label"), a.get("handoff"))?;
             }
             let (code, mut out) = gate::run(&config, state, key, &a)?;
             if code == 0 && a.has("handoff") {

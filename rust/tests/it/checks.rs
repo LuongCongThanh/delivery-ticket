@@ -1963,6 +1963,31 @@ fn publication_rechecks_the_actual_commit_after_hooks() {
     step("publish", &[]).code(0);
 }
 
+/// Phase 6 records the commit in the same call; the check has to count it as the ticket's own.
+#[test]
+fn the_commit_recorded_in_the_move_to_publish_is_checked_with_it() {
+    let p = project(json!({"commands":{"testFiles":"echo green"}}), &[]);
+    p.git(&["switch", "-c", "feat/PROJ-1-demo"]);
+    p.write(
+        STATE,
+        state(json!({"phase":"g2","slices":[{"id":"S1","status":"done"}]})),
+    );
+    p.write("src/discount.js", "reviewed");
+    full_verify(&p).code(0);
+    reviewed(&p);
+    let step = |to: &str, extra: &[&str]| {
+        p.dt(&args(
+            "transition-state",
+            &[&["--to", to, "--next", "n", "--reason", "r"][..], extra].concat(),
+        ))
+    };
+    step("ship", &["--gate", "g2"]).code(0);
+    let sha = p.commit("PROJ-1: update discount");
+    let commit = format!("commits={}", json!({ "sha": sha }));
+    step("publish", &["--push", &commit]).code(0);
+    assert_eq!(p.json(STATE)["commits"].as_array().unwrap().len(), 1);
+}
+
 #[test]
 fn verification_rule_runs_optional_project_script_only_when_paths_match() {
     let cfg = json!({

@@ -321,7 +321,8 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Output {
     }
     let mut checked = vec![];
     if command == "transition-state" {
-        match leaving(&config, state, key, a.get("to"), real_api)? {
+        let recorded = workflow::with_commits(state, &a);
+        match leaving(&config, &recorded, key, a.get("to"), real_api)? {
             Ok(names) => checked = names,
             Err(refused) => return Ok(refused),
         }

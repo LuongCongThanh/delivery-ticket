@@ -84,6 +84,15 @@ fn apply(state: &mut Value, op: &str, raw: &str) -> Result<String, String> {
     }
     Ok(format!("{op} {field}"))
 }
+/// The state with the commits that this same call records, so the checks count them as the ticket's own.
+/// `transition` refuses what cannot be written; no other field may change what is checked.
+pub fn with_commits(state: &Value, a: &Args) -> Value {
+    let mut state = state.clone();
+    for raw in a.all("push").filter(|raw| raw.starts_with("commits=")) {
+        let _ = apply(&mut state, "push", raw);
+    }
+    state
+}
 fn restore(s: &mut Value, a: &Args) -> Result<String, String> {
     let raw = a.get("restore-gate");
     let (gate, date) = raw.split_once('=').unwrap_or((raw, "undefined"));

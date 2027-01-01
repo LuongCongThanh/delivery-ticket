@@ -2,10 +2,9 @@
 use crate::skill_root;
 use std::{
     io::{Read, Seek},
-    process::Command,
-    time::Duration,
+    process::{Child, Command, ExitStatus},
+    time::{Duration, Instant},
 };
-use wait_timeout::ChildExt;
 
 const LIMIT: u64 = 256 * 1024 * 1024;
 
@@ -93,7 +92,7 @@ pub fn capture(
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?)
         .spawn()?;
-    let status = child.wait_timeout(timeout)?;
+    let status = wait(&mut child, timeout)?;
     if status.is_none() {
         let _ = child.kill();
         child.wait()?;
@@ -111,6 +110,24 @@ pub fn capture(
         stdout: read(&mut stdout)?,
         stderr: read(&mut stderr)?,
     })
+}
+
+/// The result of the child, or `None` when it still runs after `timeout`.
+// why: asking again and again needs no signal handler or socket. The sandbox of Codex refuses those, and `dt` ended.
+fn wait(child: &mut Child, timeout: Duration) -> std::io::Result<Option<ExitStatus>> {
+    let started = Instant::now();
+    let mut pause = Duration::from_millis(1);
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        let left = timeout.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return Ok(None);
+        }
+        std::thread::sleep(pause.min(left));
+        pause = (pause * 2).min(Duration::from_millis(50));
+    }
 }
 
 /// Whether a program can be started by name.
@@ -157,6 +174,19 @@ mod tests {
         assert_eq!((r.stdout.trim(), r.stderr.trim()), ("out", "err"));
         assert!(capture("exit 0", Duration::from_secs(20), &[]).unwrap().ok);
         assert_eq!(inherit("exit 4").unwrap(), 4);
+    }
+
+    #[test]
+    fn a_command_over_its_time_is_ended() {
+        let command = if cfg!(windows) {
+            "ping -n 30 127.0.0.1"
+        } else {
+            "exec sleep 30"
+        };
+        let started = Instant::now();
+        let r = capture(command, Duration::from_millis(200), &[]).unwrap();
+        assert_eq!((r.ok, r.timed_out, r.exit_code), (false, true, None));
+        assert!(started.elapsed() < Duration::from_secs(20));
     }
 
     #[test]

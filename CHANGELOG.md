@@ -2,6 +2,11 @@
 
 All changes to this skill. Versions follow semver; the `version` in `SKILL.md` frontmatter matches the latest entry.
 
+## 0.7.1 (2027-01-01)
+
+- `dt` runs project commands inside the sandbox of Codex. It waited for a command with a signal handler that writes to a socket; the sandbox refuses that, and `slice-gate` ended with exit 134. It now asks the process itself.
+- `transition-state --to publish --push 'commits=…'`, as phase 6 asks, counts that commit as the ticket's own. 0.7.0 checked before it recorded the commit and printed `STALE`.
+
 ## 0.7.0 (2026-12-27)
 
 Fewer tokens per ticket: shorter sessions and fewer calls.
